@@ -1,7 +1,10 @@
 import { ErrorDominio } from '../../dominio/errores/ErrorDominio.js';
 export function manejadorErrores(error, _req, res, _next) {
   if (error instanceof ErrorDominio) {
-    const estado = error.codigo.endsWith('_NO_ENCONTRADA') || error.codigo.endsWith('_NO_ENCONTRADO') ? 404 : 409;
+    const prohibidos = new Set(['DESTINATARIO_NO_AUTORIZADO', 'CORREO_NO_VERIFICADO']);
+    const estado = error.codigo.endsWith('_NO_ENCONTRADA') || error.codigo.endsWith('_NO_ENCONTRADO')
+      ? 404
+      : prohibidos.has(error.codigo) ? 403 : 409;
     return res.status(estado).json({ exito: false, codigo: error.codigo, mensaje: error.message });
   }
   if (error?.code === 'P2002') return res.status(409).json({ exito: false, codigo: 'CODIGO_DUPLICADO', mensaje: 'El código ya existe en esta propiedad.' });

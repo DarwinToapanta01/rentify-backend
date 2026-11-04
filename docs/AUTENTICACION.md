@@ -1,12 +1,13 @@
 # Autenticación y autorización
 
-Rentify v0.3.0 usa OAuth 2.0/OpenID Connect con Auth0. La API valida localmente cada access token JWT contra las claves públicas JWKS del tenant. Solo acepta `RS256` y comprueba firma, emisor, audiencia y expiración.
+Desde Rentify v0.3.0 se usa OAuth 2.0/OpenID Connect con Auth0. La API v0.4.0 valida localmente cada access token JWT contra las claves públicas JWKS del tenant. Solo acepta `RS256` y comprueba firma, emisor, audiencia y expiración.
 
 ## Configuración de Auth0
 
 1. Cree una **API** en Auth0 y asigne un identificador; ese valor será `AUTH0_AUDIENCE`.
 2. Use como `AUTH0_ISSUER_BASE_URL` la URL HTTPS del tenant, con barra final, por ejemplo `https://tenant.us.auth0.com/`.
 3. Configure la aplicación cliente autorizada para solicitar access tokens destinados a esa API.
+   Para gestionar invitaciones como arrendatario, el access token debe incluir los claims confiables `email` y `email_verified` (por ejemplo, mediante una Auth0 Action o scopes configurados en el tenant).
 4. Defina en Rentify:
 
    ```dotenv

@@ -1,7 +1,7 @@
 {
   "info": {
-    "name": "Rentify v0.3.0",
-    "description": "Autenticación Auth0/OIDC. Configure accessToken para Auth0 o habilite el header x-usuario-demo únicamente en desarrollo local.",
+    "name": "Rentify v0.4.0",
+    "description": "Autenticación Auth0/OIDC e invitaciones. En desarrollo copie el token mostrado por el adaptador de correo a invitationToken.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -64,12 +64,100 @@
           }]
         }
       ]
+    },
+    {
+      "name": "Invitaciones",
+      "item": [
+        {
+          "name": "Crear invitación (arrendador)",
+          "request": {
+            "method": "POST",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] },
+            "header": [
+              { "key": "Content-Type", "value": "application/json", "type": "text" },
+              { "key": "x-usuario-demo", "value": "{{usuarioDemo}}", "type": "text", "disabled": true }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"unidadId\": \"{{unidadId}}\",\n  \"nombreDestinatario\": \"Luis\",\n  \"apellidoDestinatario\": \"Ejemplo\",\n  \"correo\": \"arrendatario.demo@example.com\",\n  \"celular\": \"+593999999999\"\n}" },
+            "url": "{{baseUrl}}/api/v1/invitaciones"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test(\"Invitación creada\", () => pm.response.to.have.status(201));",
+            "if (pm.response.code === 201) pm.collectionVariables.set(\"invitacionId\", pm.response.json().datos.id);"
+          ] } }]
+        },
+        {
+          "name": "Listar del arrendador",
+          "request": {
+            "method": "GET",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] },
+            "header": [{ "key": "x-usuario-demo", "value": "{{usuarioDemo}}", "type": "text", "disabled": true }],
+            "url": "{{baseUrl}}/api/v1/invitaciones"
+          }
+        },
+        {
+          "name": "Mis invitaciones (arrendatario)",
+          "request": {
+            "method": "GET",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessTokenArrendatario}}", "type": "string" }] },
+            "header": [{ "key": "x-usuario-demo", "value": "{{arrendatarioDemo}}", "type": "text", "disabled": true }],
+            "url": "{{baseUrl}}/api/v1/invitaciones/mias"
+          }
+        },
+        {
+          "name": "Aceptar (arrendatario)",
+          "request": {
+            "method": "POST",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessTokenArrendatario}}", "type": "string" }] },
+            "header": [
+              { "key": "Content-Type", "value": "application/json", "type": "text" },
+              { "key": "x-usuario-demo", "value": "{{arrendatarioDemo}}", "type": "text", "disabled": true }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"token\": \"{{invitationToken}}\"\n}" },
+            "url": "{{baseUrl}}/api/v1/invitaciones/aceptar"
+          }
+        },
+        {
+          "name": "Rechazar (arrendatario)",
+          "request": {
+            "method": "POST",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessTokenArrendatario}}", "type": "string" }] },
+            "header": [
+              { "key": "Content-Type", "value": "application/json", "type": "text" },
+              { "key": "x-usuario-demo", "value": "{{arrendatarioDemo}}", "type": "text", "disabled": true }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"token\": \"{{invitationToken}}\"\n}" },
+            "url": "{{baseUrl}}/api/v1/invitaciones/rechazar"
+          }
+        },
+        {
+          "name": "Cancelar (arrendador)",
+          "request": {
+            "method": "POST",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] },
+            "header": [{ "key": "x-usuario-demo", "value": "{{usuarioDemo}}", "type": "text", "disabled": true }],
+            "url": "{{baseUrl}}/api/v1/invitaciones/{{invitacionId}}/cancelar"
+          }
+        },
+        {
+          "name": "Reenviar (arrendador)",
+          "request": {
+            "method": "POST",
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] },
+            "header": [{ "key": "x-usuario-demo", "value": "{{usuarioDemo}}", "type": "text", "disabled": true }],
+            "url": "{{baseUrl}}/api/v1/invitaciones/{{invitacionId}}/reenviar"
+          }
+        }
+      ]
     }
   ],
   "variable": [
     { "key": "baseUrl", "value": "http://localhost:3000" },
     { "key": "accessToken", "value": "" },
+    { "key": "accessTokenArrendatario", "value": "" },
     { "key": "usuarioDemo", "value": "00000000-0000-4000-8000-000000000001" },
-    { "key": "arrendatarioDemo", "value": "00000000-0000-4000-8000-000000000002" }
+    { "key": "arrendatarioDemo", "value": "00000000-0000-4000-8000-000000000002" },
+    { "key": "unidadId", "value": "" },
+    { "key": "invitacionId", "value": "" },
+    { "key": "invitationToken", "value": "" }
   ]
 }

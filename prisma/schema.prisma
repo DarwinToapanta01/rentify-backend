@@ -86,6 +86,7 @@ model Usuario {
   creadoEn            DateTime     @default(now())
   propiedades         Propiedad[]
   contratos           Contrato[]   @relation("ContratosInquilino")
+  contratosCreados    Contrato[]   @relation("ContratosArrendador")
   pagos               Pago[]       @relation("PagosInquilino")
   invitaciones        Invitacion[] @relation("InvitacionesDestinatario")
   invitacionesCreadas Invitacion[] @relation("InvitacionesArrendador")
@@ -161,6 +162,8 @@ model Contrato {
   id              String               @id @default(uuid()) @db.Uuid
   unidadId        String               @db.Uuid
   unidad          UnidadArrendable     @relation(fields: [unidadId], references: [id])
+  arrendadorId    String               @db.Uuid
+  arrendador      Usuario              @relation("ContratosArrendador", fields: [arrendadorId], references: [id])
   inquilinoId     String?              @db.Uuid
   inquilino       Usuario?             @relation("ContratosInquilino", fields: [inquilinoId], references: [id])
   inicio          DateTime             @db.Date
@@ -178,6 +181,8 @@ model Contrato {
   cargos          CargoMantenimiento[]
 
   @@index([unidadId, estado, inicio, fin])
+  @@index([arrendadorId, estado])
+  @@index([inquilinoId, estado])
 }
 
 model Cuota {
@@ -191,6 +196,7 @@ model Cuota {
   moraConfirmada Decimal     @default(0) @db.Decimal(12, 2)
   estado         EstadoCuota @default(PENDIENTE)
   pagadaEn       DateTime?
+  actualizadoEn  DateTime    @updatedAt
   pagos          Pago[]
 
   @@unique([contratoId, periodo])
@@ -210,6 +216,7 @@ model Pago {
   revisadoEn       DateTime?
   observacion      String?
   comprobanteClave String?
+  referencia       String?
 
   @@index([cuotaId, estado])
 }
@@ -222,6 +229,7 @@ model Garantia {
   confirmadoEn     DateTime?
   medio            MedioPago?
   claveComprobante String?
+  referencia       String?
   liquidacion      LiquidacionGarantia?
 }
 
@@ -233,6 +241,8 @@ model CargoMantenimiento {
   importe     Decimal     @db.Decimal(12, 2)
   estado      EstadoCargo @default(PENDIENTE)
   creadoEn    DateTime    @default(now())
+  aprobadoEn  DateTime?
+  liquidadoEn DateTime?
 }
 
 model LiquidacionGarantia {

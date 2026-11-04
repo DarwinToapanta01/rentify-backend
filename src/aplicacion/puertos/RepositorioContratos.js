@@ -1,0 +1,25 @@
+export class RepositorioContratos {
+  async buscarInvitacionAceptada(_id, _arrendadorId) { throw new Error('Implementar'); }
+  async listarPeriodosOcupados(_unidadId, _excluirContratoId) { throw new Error('Implementar'); }
+  async crearReservando(_contrato, _invitacionId) { throw new Error('Implementar'); }
+  async buscarContrato(_id) { throw new Error('Implementar'); }
+  async buscarContratoArrendador(_id, _arrendadorId) { throw new Error('Implementar'); }
+  async buscarContratoInquilino(_id, _inquilinoId) { throw new Error('Implementar'); }
+  async cambiarEstado(_contrato, _estadoEsperado) { throw new Error('Implementar'); }
+  async registrarGarantia(_garantia, _inquilinoId) { throw new Error('Implementar'); }
+  async confirmarGarantia(_contratoId, _arrendadorId, _confirmadoEn) { throw new Error('Implementar'); }
+  async activarContrato(_contrato) { throw new Error('Implementar'); }
+  async listarCuotas(_contratoId) { throw new Error('Implementar'); }
+  async crearCuota(_cuota, _arrendadorId) { throw new Error('Implementar'); }
+  async buscarCuotaInquilino(_id, _inquilinoId) { throw new Error('Implementar'); }
+  async buscarCuotaArrendador(_id, _arrendadorId) { throw new Error('Implementar'); }
+  async registrarPago(_cuota, _pago) { throw new Error('Implementar'); }
+  async buscarPagoArrendador(_id, _arrendadorId) { throw new Error('Implementar'); }
+  async aprobarPago(_pago, _cuota) { throw new Error('Implementar'); }
+  async rechazarPago(_pago, _cuota) { throw new Error('Implementar'); }
+  async actualizarCanonCuota(_cuota, _arrendadorId) { throw new Error('Implementar'); }
+  async crearCargo(_datos, _arrendadorId) { throw new Error('Implementar'); }
+  async aprobarCargo(_id, _arrendadorId, _ahora) { throw new Error('Implementar'); }
+  async listarCargosLiquidables(_contratoId) { throw new Error('Implementar'); }
+  async liquidarGarantia(_contratoId, _resultado, _ahora) { throw new Error('Implementar'); }
+}

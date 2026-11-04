@@ -1,6 +1,6 @@
-# Rentify Backend v0.4.0
+# Rentify Backend v0.5.0
 
-API para administrar propiedades, unidades e invitaciones de arrendamiento, construida con Node.js, Express, PostgreSQL, Prisma y arquitectura de cebolla.
+Backend académico para propiedades, invitaciones, contratos, garantías, cuotas, pagos y liquidaciones, construido con Node.js, Express, PostgreSQL, Prisma, DDD y arquitectura de cebolla.
 
 ## Instalación
 
@@ -16,13 +16,23 @@ No almacene tokens, contraseñas SMTP ni secretos de Auth0 en el repositorio.
 
 Rentify valida access tokens Auth0 mediante JWKS. Cada usuario tiene exactamente un rol: `ARRENDADOR` o `ARRENDATARIO`. En desarrollo local puede usarse `x-usuario-demo`; este modo y el correo simulado se rechazan cuando `NODE_ENV=production`.
 
-Consulte [docs/AUTENTICACION.md](docs/AUTENTICACION.md) y [docs/INVITACIONES.md](docs/INVITACIONES.md).
+Consulte [docs/AUTENTICACION.md](docs/AUTENTICACION.md), [docs/INVITACIONES.md](docs/INVITACIONES.md) y [docs/REGLAS_NEGOCIO.md](docs/REGLAS_NEGOCIO.md).
 
 ## Invitaciones
 
 Un arrendador puede invitar a un futuro arrendatario para una unidad propia. El token aleatorio dura 24 horas, solo se almacena como SHA-256 y es de un solo uso. Una clave única por unidad y un bloqueo transaccional evitan invitaciones pendientes incompatibles.
 
-Aceptar una invitación vincula al destinatario, pero no crea ni activa contratos. Esa transición queda reservada para v0.5.0.
+Aceptar una invitación habilita la creación posterior del contrato; no lo activa automáticamente. La activación exige condiciones aceptadas y garantía confirmada.
+
+## Cinco reglas DDD
+
+- 5% de descuento en la cuarta cuota después de tres pagos aprobados con dos días de anticipación.
+- Mora simple configurable, por defecto 1% diario sobre el canon base.
+- Cuotas pagadas inmutables en dominio y PostgreSQL.
+- Contratos consecutivos permitidos y períodos superpuestos rechazados, incluso en concurrencia.
+- Liquidación idempotente de garantía usando exclusivamente cargos aprobados y no liquidados.
+
+Ejecute `npm run db:seed` para preparar fixtures académicos reproducibles y luego use la carpeta `EVIDENCIAS - CINCO REGLAS DDD` de Postman. Copie los identificadores impresos por el seed a las variables de colección; esto contempla bases creadas por versiones antiguas cuyos UUID de usuario pueden ser distintos.
 
 ## Pruebas
 

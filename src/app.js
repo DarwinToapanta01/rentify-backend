@@ -5,6 +5,7 @@ import { rutasSalud } from './presentacion/rutas/rutasSalud.js';
 import { rutasPropiedades } from './presentacion/rutas/rutasPropiedades.js';
 import { rutasUsuarios } from './presentacion/rutas/rutasUsuarios.js';
 import { rutasInvitaciones } from './presentacion/rutas/rutasInvitaciones.js';
+import { rutasContratos } from './presentacion/rutas/rutasContratos.js';
 import { manejadorErrores } from './presentacion/middlewares/manejadorErrores.js';
 export function crearAplicacion() {
   const app = express();
@@ -16,6 +17,7 @@ export function crearAplicacion() {
   app.use('/api/v1', rutasUsuarios);
   app.use('/api/v1', rutasPropiedades);
   app.use('/api/v1', rutasInvitaciones);
+  app.use('/api/v1', rutasContratos);
   app.use((req, res) => res.status(404).json({ exito: false, codigo: 'RUTA_NO_ENCONTRADA', mensaje: 'La ruta no existe.' }));
   app.use(manejadorErrores);
   return app;

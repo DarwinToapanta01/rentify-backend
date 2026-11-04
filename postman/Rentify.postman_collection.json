@@ -1,6 +1,6 @@
 {
   "info": {
-    "name": "Rentify v0.4.0",
+    "name": "Rentify v0.5.0",
     "description": "Autenticación Auth0/OIDC e invitaciones. En desarrollo copie el token mostrado por el adaptador de correo a invitationToken.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
@@ -148,16 +148,107 @@
           }
         }
       ]
+    },
+    {
+      "name": "EVIDENCIAS - CINCO REGLAS DDD",
+      "description": "Ejecute npm run db:seed y luego estas solicitudes en orden. Los endpoints usan los casos de uso reales.",
+      "item": [
+        {
+          "name": "RN-04 NEGATIVO - contrato superpuesto espera 409",
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "x-usuario-demo", "value": "{{usuarioDemo}}" }], "body": { "mode": "raw", "raw": "{\n  \"invitacionId\": \"{{invitacionDisponibilidadId}}\",\n  \"inicio\": \"2026-06-01\",\n  \"fin\": \"2026-08-01\",\n  \"canonMensual\": \"200.00\",\n  \"montoGarantia\": \"200.00\",\n  \"diaVencimiento\": 10\n}" }, "url": "{{baseUrl}}/api/v1/contratos" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test(\"Solapamiento rechazado\", () => pm.response.to.have.status(409));"] } }]
+        },
+        {
+          "name": "RN-04 POSITIVO - contrato consecutivo",
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "x-usuario-demo", "value": "{{usuarioDemo}}" }], "body": { "mode": "raw", "raw": "{\n  \"invitacionId\": \"{{invitacionDisponibilidadId}}\",\n  \"inicio\": \"2026-07-01\",\n  \"fin\": \"2027-01-01\",\n  \"canonMensual\": \"200.00\",\n  \"montoGarantia\": \"200.00\",\n  \"diaVencimiento\": 10\n}" }, "url": "{{baseUrl}}/api/v1/contratos" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test(\"Contrato creado\", () => pm.response.to.have.status(201));", "if (pm.response.code === 201) pm.collectionVariables.set(\"contratoEvidenciaId\", pm.response.json().datos.id);"] } }]
+        },
+        {
+          "name": "Aceptar condiciones (arrendatario)",
+          "request": { "method": "POST", "header": [{ "key": "x-usuario-demo", "value": "{{arrendatarioDemo}}" }], "url": "{{baseUrl}}/api/v1/contratos/{{contratoEvidenciaId}}/aceptar-condiciones" }
+        },
+        {
+          "name": "Registrar garantía (arrendatario)",
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "x-usuario-demo", "value": "{{arrendatarioDemo}}" }], "body": { "mode": "raw", "raw": "{\n  \"importe\": \"200.00\",\n  \"medio\": \"TRANSFERENCIA\",\n  \"referencia\": \"GAR-EVIDENCIA\"\n}" }, "url": "{{baseUrl}}/api/v1/contratos/{{contratoEvidenciaId}}/garantia" }
+        },
+        {
+          "name": "NEGATIVO - activar sin garantía confirmada espera 409",
+          "request": { "method": "POST", "header": [{ "key": "x-usuario-demo", "value": "{{usuarioDemo}}" }], "url": "{{baseUrl}}/api/v1/contratos/{{contratoEvidenciaId}}/activar" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test(\"Activación bloqueada\", () => pm.response.to.have.status(409));"] } }]
+        },
+        {
+          "name": "Confirmar garantía y activar",
+          "request": { "method": "POST", "header": [{ "key": "x-usuario-demo", "value": "{{usuarioDemo}}" }], "url": "{{baseUrl}}/api/v1/contratos/{{contratoEvidenciaId}}/garantia/confirmar" }
+        },
+        {
+          "name": "Activar contrato",
+          "request": { "method": "POST", "header": [{ "key": "x-usuario-demo", "value": "{{usuarioDemo}}" }], "url": "{{baseUrl}}/api/v1/contratos/{{contratoEvidenciaId}}/activar" }
+        },
+        {
+          "name": "RN-01 POSITIVO - generar cuarta cuota con 5%",
+          "request": { "method": "POST", "header": [{ "key": "x-usuario-demo", "value": "{{usuarioDemo}}" }], "url": "{{baseUrl}}/api/v1/contratos/{{contratoPuntualidadId}}/cuotas" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test(\"Descuento 5%\", () => pm.expect(pm.response.json().datos.descuento).to.eql(\"10\"));", "if (pm.response.code === 201) pm.collectionVariables.set(\"cuotaDescuentoId\", pm.response.json().datos.id);"] } }]
+        },
+        {
+          "name": "RN-01 NEGATIVO - cuota siguiente sin doble descuento",
+          "request": { "method": "POST", "header": [{ "key": "x-usuario-demo", "value": "{{usuarioDemo}}" }], "url": "{{baseUrl}}/api/v1/contratos/{{contratoPuntualidadId}}/cuotas" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test(\"Sin doble descuento\", () => pm.expect(pm.response.json().datos.descuento).to.eql(\"0\"));", "if (pm.response.code === 201) pm.collectionVariables.set(\"cuotaMoraId\", pm.response.json().datos.id);"] } }]
+        },
+        {
+          "name": "RN-02 POSITIVO - consultar mora simple",
+          "request": { "method": "GET", "header": [{ "key": "x-usuario-demo", "value": "{{arrendatarioDemo}}" }], "url": "{{baseUrl}}/api/v1/cuotas/{{cuotaMoraId}}/mora" }
+        },
+        {
+          "name": "RN-02 NEGATIVO - cuota anticipada sin mora",
+          "request": { "method": "GET", "header": [{ "key": "x-usuario-demo", "value": "{{arrendatarioDemo}}" }], "url": "{{baseUrl}}/api/v1/cuotas/{{cuotaPagadaId}}/mora" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test(\"Mora cero\", () => pm.expect(pm.response.json().datos.mora.importe).to.eql(\"0.00\"));"] } }]
+        },
+        {
+          "name": "RN-03 NEGATIVO - modificar cuota pagada espera 409",
+          "request": { "method": "PATCH", "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "x-usuario-demo", "value": "{{usuarioDemo}}" }], "body": { "mode": "raw", "raw": "{\n  \"canonBase\": \"300.00\"\n}" }, "url": "{{baseUrl}}/api/v1/cuotas/{{cuotaPagadaId}}" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test(\"Cuota inmutable\", () => pm.response.to.have.status(409));"] } }]
+        },
+        {
+          "name": "RN-05 - registrar cargo aprobado",
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "x-usuario-demo", "value": "{{usuarioDemo}}" }], "body": { "mode": "raw", "raw": "{\n  \"descripcion\": \"Daño documentado\",\n  \"importe\": \"50.00\"\n}" }, "url": "{{baseUrl}}/api/v1/contratos/{{contratoEvidenciaId}}/cargos" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["if (pm.response.code === 201) pm.collectionVariables.set(\"cargoId\", pm.response.json().datos.id);"] } }]
+        },
+        {
+          "name": "RN-05 - aprobar cargo",
+          "request": { "method": "POST", "header": [{ "key": "x-usuario-demo", "value": "{{usuarioDemo}}" }], "url": "{{baseUrl}}/api/v1/cargos/{{cargoId}}/aprobar" }
+        },
+        {
+          "name": "Finalizar contrato",
+          "request": { "method": "POST", "header": [{ "key": "x-usuario-demo", "value": "{{usuarioDemo}}" }], "url": "{{baseUrl}}/api/v1/contratos/{{contratoEvidenciaId}}/finalizar" }
+        },
+        {
+          "name": "RN-05 POSITIVO - liquidar garantía",
+          "request": { "method": "POST", "header": [{ "key": "x-usuario-demo", "value": "{{usuarioDemo}}" }], "url": "{{baseUrl}}/api/v1/contratos/{{contratoEvidenciaId}}/liquidacion-garantia" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test(\"Devolución 150\", () => pm.expect(pm.response.json().datos.montoDevolucion).to.eql(\"150\"));"] } }]
+        },
+        {
+          "name": "RN-05 IDEMPOTENCIA - repetir liquidación",
+          "request": { "method": "POST", "header": [{ "key": "x-usuario-demo", "value": "{{usuarioDemo}}" }], "url": "{{baseUrl}}/api/v1/contratos/{{contratoEvidenciaId}}/liquidacion-garantia" }
+        }
+      ]
     }
   ],
   "variable": [
     { "key": "baseUrl", "value": "http://localhost:3000" },
     { "key": "accessToken", "value": "" },
     { "key": "accessTokenArrendatario", "value": "" },
-    { "key": "usuarioDemo", "value": "00000000-0000-4000-8000-000000000001" },
+    { "key": "usuarioDemo", "value": "d3b226c1-1f13-4c22-be4c-6f4dfb34995b" },
     { "key": "arrendatarioDemo", "value": "00000000-0000-4000-8000-000000000002" },
     { "key": "unidadId", "value": "" },
     { "key": "invitacionId", "value": "" },
     { "key": "invitationToken", "value": "" }
+    ,{ "key": "contratoPuntualidadId", "value": "30000000-0000-4000-8000-000000000001" }
+    ,{ "key": "contratoDisponibilidadId", "value": "30000000-0000-4000-8000-000000000002" }
+    ,{ "key": "invitacionDisponibilidadId", "value": "20000000-0000-4000-8000-000000000001" }
+    ,{ "key": "cuotaPagadaId", "value": "50000000-0000-4000-8000-000000000001" }
+    ,{ "key": "contratoEvidenciaId", "value": "" }
+    ,{ "key": "cuotaDescuentoId", "value": "" }
+    ,{ "key": "cuotaMoraId", "value": "" }
+    ,{ "key": "cargoId", "value": "" }
   ]
 }

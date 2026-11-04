@@ -1,3 +1,3 @@
 export function obtenerSalud(_req, res) {
-  res.json({ exito: true, aplicacion: 'Rentify', estado: 'operativo', version: '0.1.0' });
+  res.json({ exito: true, aplicacion: 'Rentify', estado: 'operativo', version: '0.3.0' });
 }

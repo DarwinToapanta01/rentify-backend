@@ -1,0 +1,29 @@
+{
+  "name": "rentify-backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Backend de Rentify con DDD y arquitectura de cebolla",
+  "scripts": {
+    "dev": "node --watch src/servidor.js",
+    "start": "node src/servidor.js",
+    "test": "node --test",
+    "test:unit": "node --test tests/unitarias/*.test.js",
+    "test:api": "node --test tests/api/*.test.js",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:seed": "node prisma/seed.js",
+    "db:studio": "prisma studio"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.19.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.6.1",
+    "express": "^5.1.0",
+    "helmet": "^8.1.0",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "prisma": "^6.19.0"
+  }
+}

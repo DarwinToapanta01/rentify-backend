@@ -1,0 +1,232 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum RolUsuario {
+  ARRENDADOR
+  ARRENDATARIO
+}
+
+enum TipoPropiedad {
+  EDIFICIO
+  CASA
+  COMPLEJO_COMERCIAL
+  OTRO
+}
+
+enum TipoUnidad {
+  HABITACION
+  DEPARTAMENTO
+  OFICINA
+  LOCAL
+  CASA_COMPLETA
+}
+
+enum EstadoContrato {
+  BORRADOR
+  PENDIENTE_ACEPTACION
+  PENDIENTE_GARANTIA
+  ACTIVO
+  FINALIZADO
+  RECHAZADO
+  CANCELADO
+}
+
+enum EstadoCuota {
+  PENDIENTE
+  EN_REVISION
+  VENCIDA
+  PAGADA
+}
+
+enum EstadoPago {
+  PENDIENTE_APROBACION
+  APROBADO
+  RECHAZADO
+}
+
+enum MedioPago {
+  EFECTIVO
+  TRANSFERENCIA
+}
+
+enum EstadoInvitacion {
+  PENDIENTE
+  ACEPTADA
+  RECHAZADA
+  EXPIRADA
+  CANCELADA
+}
+
+enum EstadoCargo {
+  PENDIENTE
+  APROBADO
+  RECHAZADO
+}
+
+model Usuario {
+  id               String       @id @default(uuid()) @db.Uuid
+  identidadExterna String?      @unique
+  nombre           String
+  apellido         String
+  correo           String       @unique
+  celular          String?
+  rol              RolUsuario
+  creadoEn         DateTime     @default(now())
+  propiedades      Propiedad[]
+  contratos        Contrato[]   @relation("ContratosInquilino")
+  pagos            Pago[]       @relation("PagosInquilino")
+  invitaciones     Invitacion[] @relation("InvitacionesDestinatario")
+}
+
+model Propiedad {
+  id           String        @id @default(uuid()) @db.Uuid
+  arrendadorId String        @db.Uuid
+  arrendador   Usuario       @relation(fields: [arrendadorId], references: [id])
+  nombre       String
+  tipo         TipoPropiedad
+  direccion    String
+  descripcion  String?
+  creadoEn     DateTime      @default(now())
+  unidades     UnidadArrendable[]
+  @@index([arrendadorId])
+}
+
+model UnidadArrendable {
+  id          String     @id @default(uuid()) @db.Uuid
+  propiedadId String     @db.Uuid
+  propiedad   Propiedad  @relation(fields: [propiedadId], references: [id])
+  codigo      String
+  tipo        TipoUnidad
+  piso        String?
+  descripcion String?
+  canonBase   Decimal    @db.Decimal(12, 2)
+  habilitada  Boolean    @default(true)
+  contratos   Contrato[]
+  @@unique([propiedadId, codigo])
+  @@index([propiedadId])
+}
+
+model Invitacion {
+  id            String           @id @default(uuid()) @db.Uuid
+  destinatarioId String?          @db.Uuid
+  destinatario   Usuario?         @relation("InvitacionesDestinatario", fields: [destinatarioId], references: [id])
+  correo        String
+  hashToken     String           @unique
+  venceEn       DateTime
+  aceptadaEn    DateTime?
+  estado        EstadoInvitacion @default(PENDIENTE)
+  contratoId    String           @unique @db.Uuid
+  contrato      Contrato         @relation(fields: [contratoId], references: [id])
+  creadoEn      DateTime         @default(now())
+}
+
+model Contrato {
+  id              String         @id @default(uuid()) @db.Uuid
+  unidadId        String         @db.Uuid
+  unidad          UnidadArrendable @relation(fields: [unidadId], references: [id])
+  inquilinoId     String?        @db.Uuid
+  inquilino       Usuario?       @relation("ContratosInquilino", fields: [inquilinoId], references: [id])
+  inicio          DateTime       @db.Date
+  fin             DateTime       @db.Date
+  canonMensual    Decimal        @db.Decimal(12, 2)
+  montoGarantia   Decimal        @db.Decimal(12, 2)
+  diaVencimiento  Int
+  estado          EstadoContrato @default(BORRADOR)
+  versionTerminos String?
+  aceptadoEn      DateTime?
+  creadoEn        DateTime       @default(now())
+  invitacion      Invitacion?
+  cuotas          Cuota[]
+  garantia        Garantia?
+  cargos          CargoMantenimiento[]
+  @@index([unidadId, estado, inicio, fin])
+}
+
+model Cuota {
+  id                 String      @id @default(uuid()) @db.Uuid
+  contratoId         String      @db.Uuid
+  contrato           Contrato    @relation(fields: [contratoId], references: [id])
+  periodo            String
+  venceEn            DateTime    @db.Date
+  canonBase          Decimal     @db.Decimal(12, 2)
+  descuento          Decimal     @default(0) @db.Decimal(12, 2)
+  moraConfirmada     Decimal     @default(0) @db.Decimal(12, 2)
+  estado             EstadoCuota @default(PENDIENTE)
+  pagadaEn           DateTime?
+  pagos              Pago[]
+  @@unique([contratoId, periodo])
+}
+
+model Pago {
+  id                 String      @id @default(uuid()) @db.Uuid
+  cuotaId            String      @db.Uuid
+  cuota              Cuota       @relation(fields: [cuotaId], references: [id])
+  inquilinoId        String      @db.Uuid
+  inquilino          Usuario     @relation("PagosInquilino", fields: [inquilinoId], references: [id])
+  medio              MedioPago
+  importe            Decimal     @db.Decimal(12, 2)
+  estado             EstadoPago  @default(PENDIENTE_APROBACION)
+  fechaDeclarada     DateTime
+  presentadoEn       DateTime    @default(now())
+  revisadoEn         DateTime?
+  observacion        String?
+  comprobanteClave   String?
+  @@index([cuotaId, estado])
+}
+
+model Garantia {
+  id               String     @id @default(uuid()) @db.Uuid
+  contratoId       String     @unique @db.Uuid
+  contrato         Contrato   @relation(fields: [contratoId], references: [id])
+  importeRecibido  Decimal    @db.Decimal(12, 2)
+  confirmadoEn     DateTime?
+  medio            MedioPago?
+  claveComprobante String?
+  liquidacion      LiquidacionGarantia?
+}
+
+model CargoMantenimiento {
+  id          String      @id @default(uuid()) @db.Uuid
+  contratoId  String      @db.Uuid
+  contrato    Contrato    @relation(fields: [contratoId], references: [id])
+  descripcion String
+  importe     Decimal     @db.Decimal(12, 2)
+  estado      EstadoCargo @default(PENDIENTE)
+  creadoEn    DateTime    @default(now())
+}
+
+model LiquidacionGarantia {
+  id                String    @id @default(uuid()) @db.Uuid
+  garantiaId        String    @unique @db.Uuid
+  garantia          Garantia  @relation(fields: [garantiaId], references: [id])
+  montoCargos       Decimal   @db.Decimal(12, 2)
+  montoDevolucion   Decimal   @db.Decimal(12, 2)
+  saldoPendiente    Decimal   @db.Decimal(12, 2)
+  calculadoEn       DateTime  @default(now())
+}
+
+model Notificacion {
+  id            String    @id @default(uuid()) @db.Uuid
+  destinatario  String
+  tipo          String
+  asunto        String
+  contenido     String
+  enviadaEn     DateTime?
+  creadoEn      DateTime  @default(now())
+}
+
+model Auditoria {
+  id         String   @id @default(uuid()) @db.Uuid
+  actorId    String?  @db.Uuid
+  accion     String
+  entidad    String
+  entidadId  String
+  detalle    Json?
+  creadoEn   DateTime @default(now())
+}

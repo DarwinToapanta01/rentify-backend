@@ -4,6 +4,7 @@ import express from 'express';
 import { ErrorDominio } from '../../src/dominio/errores/ErrorDominio.js';
 import { manejadorErrores } from '../../src/presentacion/middlewares/manejadorErrores.js';
 import { crearRutasContratos } from '../../src/presentacion/rutas/rutasContratos.js';
+import { crearRutasPropiedades } from '../../src/presentacion/rutas/rutasPropiedades.js';
 
 const ID = '00000000-0000-4000-8000-000000000001';
 const INVITACION = '10000000-0000-4000-8000-000000000001';
@@ -54,6 +55,29 @@ test('API devuelve HTTP 409 al intentar modificar una cuota pagada', async () =>
     const respuesta = await pedir(server, `/api/v1/cuotas/${ID}`, 'ARRENDADOR', { method: 'PATCH', body: { canonBase: '300.00' } });
     assert.equal(respuesta.status, 409);
     assert.equal((await respuesta.json()).codigo, 'CUOTA_PAGADA_INMUTABLE');
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('Router de propiedades no bloquea rutas posteriores de un arrendatario', async () => {
+  const app = express();
+  app.use(express.json());
+  const authArrendatario = (req, _res, next) => {
+    req.usuario = { id: '00000000-0000-4000-8000-000000000002', rol: 'ARRENDATARIO' };
+    next();
+  };
+  const controladorPropiedades = new Proxy({}, { get: () => ((_req, res) => res.json({ exito: true })) });
+  const controladorContratos = new Proxy({}, { get: () => ((_req, res) => res.json({ exito: true })) });
+  app.use('/api/v1', crearRutasPropiedades({ middlewareAutenticacion: authArrendatario, controlador: controladorPropiedades }));
+  app.use('/api/v1', crearRutasContratos({ middlewareAutenticacion: authArrendatario, controlador: controladorContratos }));
+  const server = app.listen(0);
+  try {
+    const base = `http://127.0.0.1:${server.address().port}/api/v1`;
+    const contrato = await fetch(`${base}/contratos/${ID}/aceptar-condiciones`, { method: 'POST' });
+    assert.equal(contrato.status, 200);
+    const propiedad = await fetch(`${base}/propiedades`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+    assert.equal(propiedad.status, 403);
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }

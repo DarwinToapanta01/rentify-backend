@@ -1,0 +1,13 @@
+import { z } from 'zod';
+const uuid=z.uuid();
+const texto=(max)=>z.string().trim().min(1).max(max);
+const opcional=z.string().trim().max(2000).nullable().optional();
+export const propiedadCrear=z.strictObject({nombre:texto(120),tipo:z.enum(['EDIFICIO','CASA','COMPLEJO_COMERCIAL','OTRO']),direccion:texto(250),descripcion:opcional});
+export const propiedadEditar=propiedadCrear.partial().refine(v=>Object.keys(v).length>0,{message:'Indique por lo menos un campo.'});
+const baseUnidad={codigo:texto(20),tipo:z.enum(['HABITACION','DEPARTAMENTO','OFICINA','LOCAL','CASA_COMPLETA']),piso:z.string().max(30).nullable().optional(),descripcion:opcional,canonBase:z.union([z.string(),z.number()]),habilitada:z.boolean().optional()};
+export const unidadesCrear=z.strictObject({unidades:z.array(z.strictObject(baseUnidad)).min(1).max(100)});
+export const unidadEditar=z.strictObject(baseUnidad).partial().refine(v=>Object.keys(v).length>0,{message:'Indique por lo menos un campo.'});
+export const idParams=z.strictObject({id:uuid});
+export const unidadParams=z.strictObject({unidadId:uuid});
+const fecha=z.iso.date();
+export const disponibilidadQuery=z.strictObject({inicio:fecha,fin:fecha}).refine(v=>v.fin>=v.inicio,{message:'La fecha final debe ser igual o posterior a la inicial.'});

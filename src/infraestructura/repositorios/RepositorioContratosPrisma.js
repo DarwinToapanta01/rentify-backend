@@ -190,34 +190,72 @@ export class RepositorioContratosPrisma extends RepositorioContratos {
   }
 
   async aprobarCargo(id, arrendadorId, ahora) {
-    const resultado = await this.db.cargoMantenimiento.updateMany({
-      where: { id, estado: 'PENDIENTE', contrato: { arrendadorId, garantia: { liquidacion: null } } },
-      data: { estado: 'APROBADO', aprobadoEn: ahora }
-    });
-    if (!resultado.count) throw new ErrorDominio('CARGO_NO_ENCONTRADO', 'Cargo no encontrado o ya revisado.');
-    return this.db.cargoMantenimiento.findUnique({ where: { id } });
-  }
-
-  listarCargosLiquidables(contratoId) {
-    return this.db.cargoMantenimiento.findMany({ where: { contratoId, estado: 'APROBADO', liquidadoEn: null }, orderBy: { creadoEn: 'asc' } });
-  }
-
-  async liquidarGarantia(contratoId, resultado, ahora) {
     return this.db.$transaction(async (tx) => {
-      const garantia = await tx.garantia.findUnique({ where: { contratoId }, include: { liquidacion: true } });
-      if (!garantia?.confirmadoEn) throw new ErrorDominio('GARANTIA_NO_CONFIRMADA', 'La garantía no está confirmada.');
-      if (garantia.liquidacion) return garantia.liquidacion;
-      const liquidacion = await tx.liquidacionGarantia.create({
-        data: {
-          garantiaId: garantia.id,
-          montoCargos: decimal(resultado.totalCargos),
-          montoDevolucion: decimal(resultado.devolucion),
-          saldoPendiente: decimal(resultado.saldoPendiente),
-          calculadoEn: ahora
-        }
+      const cargo = await tx.cargoMantenimiento.findFirst({
+        where: { id, estado: 'PENDIENTE', contrato: { arrendadorId, garantia: { liquidacion: null } } },
+        select: { contratoId: true }
       });
-      await tx.cargoMantenimiento.updateMany({ where: { contratoId, estado: 'APROBADO', liquidadoEn: null }, data: { liquidadoEn: ahora } });
-      return liquidacion;
+      if (!cargo) throw new ErrorDominio('CARGO_NO_ENCONTRADO', 'Cargo no encontrado o ya revisado.');
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${'liquidacion:' + cargo.contratoId}))::text AS bloqueo`;
+      const resultado = await tx.cargoMantenimiento.updateMany({
+        where: { id, estado: 'PENDIENTE', contrato: { arrendadorId, garantia: { liquidacion: null } } },
+        data: { estado: 'APROBADO', aprobadoEn: ahora }
+      });
+      if (!resultado.count) throw new ErrorDominio('CARGO_NO_ENCONTRADO', 'Cargo no encontrado o ya revisado.');
+      return tx.cargoMantenimiento.findUnique({ where: { id } });
     });
+  }
+
+  async liquidarGarantiaAtomica({ contratoId, arrendadorId, ahora, calcular }) {
+    for (let intento = 0; intento < 3; intento += 1) {
+      try {
+        return await this.db.$transaction(async (tx) => {
+          await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${'liquidacion:' + contratoId}))::text AS bloqueo`;
+          const contrato = await tx.contrato.findFirst({
+            where: { id: contratoId, arrendadorId },
+            include: { garantia: { include: { liquidacion: true } } }
+          });
+          if (!contrato) throw new ErrorDominio('CONTRATO_NO_ENCONTRADO', 'Contrato no encontrado.');
+          if (contrato.estado !== 'FINALIZADO') throw new ErrorDominio('CONTRATO_NO_FINALIZADO', 'Debe finalizar el contrato antes de liquidar.');
+          if (!contrato.garantia?.confirmadoEn) throw new ErrorDominio('GARANTIA_NO_CONFIRMADA', 'La garantía no está confirmada.');
+          if (contrato.garantia.liquidacion) return contrato.garantia.liquidacion;
+
+          const cargos = await tx.cargoMantenimiento.findMany({
+            where: { contratoId, estado: 'APROBADO', liquidadoEn: null },
+            orderBy: { creadoEn: 'asc' }
+          });
+          const resultado = calcular({
+            garantiaRecibida: String(contrato.garantia.importeRecibido),
+            cargos: cargos.map((cargo) => ({ id: cargo.id, importe: String(cargo.importe), estado: cargo.estado }))
+          });
+          const liquidacion = await tx.liquidacionGarantia.create({
+            data: {
+              garantiaId: contrato.garantia.id,
+              montoCargos: decimal(resultado.totalCargos),
+              montoDevolucion: decimal(resultado.devolucion),
+              saldoPendiente: decimal(resultado.saldoPendiente),
+              calculadoEn: ahora
+            }
+          });
+          if (cargos.length) {
+            await tx.cargoMantenimiento.updateMany({
+              where: { id: { in: cargos.map((cargo) => cargo.id) }, estado: 'APROBADO', liquidadoEn: null },
+              data: { liquidadoEn: ahora }
+            });
+          }
+          return liquidacion;
+        }, { isolationLevel: 'Serializable' });
+      } catch (error) {
+        if (error?.code === 'P2034' && intento < 2) continue;
+        if (error?.code !== 'P2002' && error?.code !== 'P2034') throw error;
+        const garantia = await this.db.garantia.findFirst({
+          where: { contratoId, contrato: { arrendadorId } },
+          include: { liquidacion: true }
+        });
+        if (garantia?.liquidacion) return garantia.liquidacion;
+        throw error;
+      }
+    }
+    throw new ErrorDominio('LIQUIDACION_NO_DISPONIBLE', 'No fue posible liquidar la garantía.');
   }
 }

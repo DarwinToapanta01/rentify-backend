@@ -1,4 +1,4 @@
-# Rentify Backend v0.5.0
+# Rentify Backend v0.5.1
 
 Backend académico para propiedades, invitaciones, contratos, garantías, cuotas, pagos y liquidaciones, construido con Node.js, Express, PostgreSQL, Prisma, DDD y arquitectura de cebolla.
 
@@ -31,6 +31,10 @@ Aceptar una invitación habilita la creación posterior del contrato; no lo acti
 - Cuotas pagadas inmutables en dominio y PostgreSQL.
 - Contratos consecutivos permitidos y períodos superpuestos rechazados, incluso en concurrencia.
 - Liquidación idempotente de garantía usando exclusivamente cargos aprobados y no liquidados.
+
+El ciclo de puntualidad se reinicia usando la última cuota que recibió descuento como frontera persistida: el pago de esa cuota no cuenta para la siguiente racha. La liquidación de garantía consulta cargos, calcula importes, persiste la liquidación y marca exclusivamente los cargos incluidos dentro de una sola transacción; las liquidaciones y aprobaciones concurrentes se serializan por contrato.
+
+La construcción de repositorios, servicios externos, casos de uso, controladores y autenticación está centralizada en `src/composicion/crearDependencias.js`. Las capas de presentación reciben estas dependencias por inyección y no importan adaptadores Prisma.
 
 Ejecute `npm run db:seed` para preparar fixtures académicos reproducibles y luego use la carpeta `EVIDENCIAS - CINCO REGLAS DDD` de Postman. Copie los identificadores impresos por el seed a las variables de colección; esto contempla bases creadas por versiones antiguas cuyos UUID de usuario pueden ser distintos.
 

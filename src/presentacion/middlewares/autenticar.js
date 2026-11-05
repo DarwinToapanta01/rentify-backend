@@ -1,13 +1,10 @@
 import { ObtenerUsuarioActual } from '../../aplicacion/casos-uso/ObtenerUsuarioActual.js';
-import { VerificadorTokenAuth0 } from '../../infraestructura/autenticacion/VerificadorTokenAuth0.js';
-import { obtenerPrisma } from '../../infraestructura/persistencia/clientePrisma.js';
-import { RepositorioUsuariosPrisma } from '../../infraestructura/repositorios/RepositorioUsuariosPrisma.js';
 
 const responder = (res, estado, codigo, mensaje) => res.status(estado).json({ exito: false, codigo, mensaje });
 
 export function crearAutenticar({
-  verificador = new VerificadorTokenAuth0(),
-  repositorioUsuarios = new RepositorioUsuariosPrisma(obtenerPrisma()),
+  verificador,
+  repositorioUsuarios,
   obtenerModo = () => process.env.AUTH_MODO,
   obtenerEntorno = () => process.env.NODE_ENV
 } = {}) {
@@ -56,5 +53,3 @@ export function crearAutenticar({
     }
   };
 }
-
-export const autenticar = crearAutenticar();

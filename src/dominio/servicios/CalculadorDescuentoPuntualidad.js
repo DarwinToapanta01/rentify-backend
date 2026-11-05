@@ -19,4 +19,27 @@ export class CalculadorDescuentoPuntualidad {
     const descuento = descuentoHabilitado ? canon.porcentaje(5) : Dinero.desdeCentavos(0);
     return { descuento, total: canon.restarHastaCero(descuento), rachaReiniciada: descuentoHabilitado };
   }
+
+  static evaluarHistorial(periodos) {
+    if (!Array.isArray(periodos)) {
+      throw new ErrorDominio('HISTORIAL_INVALIDO', 'El historial de puntualidad no es válido.');
+    }
+    const ultimoBeneficiado = periodos.findLastIndex((periodo) => periodo.beneficiado === true);
+    const posteriores = periodos.slice(ultimoBeneficiado + 1);
+    if (posteriores.length < 3) return false;
+
+    let racha = 0;
+    for (const periodo of posteriores.slice(-3)) {
+      if (typeof periodo.beneficiado !== 'boolean') {
+        throw new ErrorDominio('HISTORIAL_INVALIDO', 'El historial de puntualidad no es válido.');
+      }
+      const evaluacion = this.evaluarMes({
+        rachaAnterior: racha,
+        pagoAprobado: periodo.pagoAprobado,
+        diasAnticipacion: periodo.diasAnticipacion
+      });
+      racha = evaluacion.nuevaRacha;
+    }
+    return racha === 3;
+  }
 }

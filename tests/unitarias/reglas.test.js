@@ -7,6 +7,8 @@ import { CalculadorMora } from '../../src/dominio/servicios/CalculadorMora.js';
 import { CalculadorDescuentoPuntualidad } from '../../src/dominio/servicios/CalculadorDescuentoPuntualidad.js';
 import { ValidadorDisponibilidad } from '../../src/dominio/servicios/ValidadorDisponibilidad.js';
 import { CalculadorLiquidacionGarantia } from '../../src/dominio/servicios/CalculadorLiquidacionGarantia.js';
+import { GestionarCuotasPagos } from '../../src/aplicacion/casos-uso/GestionarCuotasPagos.js';
+import { GestionarLiquidacionGarantia } from '../../src/aplicacion/casos-uso/GestionarLiquidacionGarantia.js';
 
 const usd = (n) => Dinero.desdeDolares(n);
 
@@ -27,6 +29,63 @@ test('RN-01: pago no aprobado o insuficientemente anticipado rompe la racha', ()
   assert.equal(r.nuevaRacha, 0);
   const r2 = CalculadorDescuentoPuntualidad.evaluarMes({ rachaAnterior: 2, pagoAprobado: true, diasAnticipacion: 1 });
   assert.equal(r2.nuevaRacha, 0);
+});
+
+test('RN-01: el período beneficiado no cuenta para la siguiente racha de ocho períodos', async () => {
+  const cuotas = [];
+  const repositorio = {
+    buscarContratoArrendador: async () => ({
+      id: 'contrato-1',
+      estado: 'ACTIVO',
+      inicio: new Date('2026-01-01T00:00:00.000Z'),
+      fin: new Date('2027-01-01T00:00:00.000Z'),
+      canonMensual: '200.00',
+      diaVencimiento: 10
+    }),
+    listarCuotas: async () => cuotas,
+    crearCuota: async (cuota) => {
+      const fila = {
+        ...cuota,
+        canonBase: '200.00',
+        descuento: (cuota.descuento.centavos / 100).toFixed(2),
+        moraConfirmada: '0.00',
+        pagos: []
+      };
+      cuotas.push(fila);
+      return fila;
+    }
+  };
+  const caso = new GestionarCuotasPagos({ repositorio });
+  const pagarAnticipadamente = (cuota) => {
+    cuota.estado = 'PAGADA';
+    cuota.pagos.push({
+      estado: 'APROBADO',
+      presentadoEn: new Date(`${cuota.periodo}-08T00:00:00.000Z`)
+    });
+  };
+
+  for (let indice = 0; indice < 3; indice += 1) {
+    const cuota = await caso.generarSiguiente('contrato-1', 'arrendador-1');
+    pagarAnticipadamente(cuota);
+  }
+
+  const cuarta = await caso.generarSiguiente('contrato-1', 'arrendador-1');
+  assert.equal(cuarta.descuento, '10.00');
+  pagarAnticipadamente(cuarta);
+
+  const quinta = await caso.generarSiguiente('contrato-1', 'arrendador-1');
+  assert.equal(quinta.descuento, '0.00');
+  pagarAnticipadamente(quinta);
+
+  for (let indice = 0; indice < 2; indice += 1) {
+    const cuota = await caso.generarSiguiente('contrato-1', 'arrendador-1');
+    assert.equal(cuota.descuento, '0.00');
+    pagarAnticipadamente(cuota);
+  }
+
+  const octava = await caso.generarSiguiente('contrato-1', 'arrendador-1');
+  assert.equal(octava.periodo, '2026-08');
+  assert.equal(octava.descuento, '10.00');
 });
 
 test('RN-02: recargo simple de 1 % durante cinco días', () => {
@@ -62,4 +121,32 @@ test('RN-05: cargos mayores que la garantía generan saldo pendiente', () => {
   const r = CalculadorLiquidacionGarantia.calcular(usd('100.00'), [{ importe: usd('150.00'), aprobado: true }]);
   assert.equal(r.devolucion.centavos, 0);
   assert.equal(r.saldoPendiente.centavos, 5000);
+});
+
+test('RN-05: el caso de uso calcula dentro de una única unidad transaccional', async () => {
+  let operacionesAtomicas = 0;
+  const repositorio = {
+    liquidarGarantiaAtomica: async ({ contratoId, arrendadorId, calcular }) => {
+      operacionesAtomicas += 1;
+      assert.equal(contratoId, 'contrato-1');
+      assert.equal(arrendadorId, 'arrendador-1');
+      const resultado = calcular({
+        garantiaRecibida: '200.00',
+        cargos: [{ id: 'cargo-1', importe: '50.00', estado: 'APROBADO' }]
+      });
+      return {
+        montoCargos: resultado.totalCargos.aJSON().importe,
+        montoDevolucion: resultado.devolucion.aJSON().importe,
+        saldoPendiente: resultado.saldoPendiente.aJSON().importe
+      };
+    }
+  };
+
+  const resultado = await new GestionarLiquidacionGarantia({ repositorio }).liquidar('contrato-1', 'arrendador-1');
+  assert.equal(operacionesAtomicas, 1);
+  assert.deepEqual(resultado, {
+    montoCargos: '50.00',
+    montoDevolucion: '150.00',
+    saldoPendiente: '0.00'
+  });
 });

@@ -1,11 +1,9 @@
 import { Router } from 'express';
-import { autenticar } from '../middlewares/autenticar.js';
 import { autorizarRoles } from '../middlewares/autorizarRoles.js';
 import { validar } from '../middlewares/validar.js';
 import { propiedadCrear,propiedadEditar,unidadesCrear,unidadEditar,idParams,unidadParams,disponibilidadQuery } from '../validadores/esquemasPropiedades.js';
-import * as c from '../controladores/ControladorPropiedades.js';
 
-export function crearRutasPropiedades({ middlewareAutenticacion = autenticar, controlador = c } = {}) {
+export function crearRutasPropiedades({ middlewareAutenticacion, controlador }) {
   const rutas = Router();
   const proteger = [middlewareAutenticacion, autorizarRoles('ARRENDADOR')];
   rutas.get('/propiedades', ...proteger, controlador.listarPropiedades);
@@ -19,5 +17,3 @@ export function crearRutasPropiedades({ middlewareAutenticacion = autenticar, co
   rutas.get('/unidades/:unidadId/disponibilidad', ...proteger, validar(unidadParams,'params'), validar(disponibilidadQuery,'query'), controlador.consultarDisponibilidad);
   return rutas;
 }
-
-export const rutasPropiedades = crearRutasPropiedades();

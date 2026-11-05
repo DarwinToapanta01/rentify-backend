@@ -25,6 +25,6 @@ export class RepositorioPropiedadesPrisma extends RepositorioPropiedades {
     return r.count?this.buscarUnidadPropia(id,arrendadorId):null;
   }
   consultarContratosSolapados(unidadId,inicio,fin){
-    return this.db.contrato.findMany({where:{unidadId,estado:{in:['PENDIENTE_ACEPTACION','PENDIENTE_GARANTIA','ACTIVO']},inicio:{lte:fin},fin:{gte:inicio}},select:{id:true}});
+    return this.db.contrato.findMany({where:{unidadId,estado:{in:['PENDIENTE_ACEPTACION','PENDIENTE_GARANTIA','ACTIVO']},inicio:{lt:fin},fin:{gt:inicio}},select:{id:true}});
   }
 }

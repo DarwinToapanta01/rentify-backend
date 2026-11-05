@@ -52,14 +52,16 @@ export class GestionarCuotasPagos {
     const periodo = cuotas.length ? siguientePeriodo(cuotas.at(-1).periodo) : new Date(contrato.inicio).toISOString().slice(0, 7);
     if (`${periodo}-01` >= new Date(contrato.fin).toISOString().slice(0, 10)) throw new ErrorDominio('CONTRATO_SIN_PERIODOS', 'No quedan períodos por generar.');
 
-    let racha = 0;
-    for (const cuota of cuotas.slice(-3)) {
+    const historial = cuotas.map((cuota) => {
       const aprobado = cuota.pagos?.find((pago) => pago.estado === 'APROBADO');
       const diasAnticipacion = aprobado ? diasEntre(aprobado.presentadoEn, cuota.venceEn) : 0;
-      const evaluacion = CalculadorDescuentoPuntualidad.evaluarMes({ rachaAnterior: racha, pagoAprobado: Boolean(aprobado), diasAnticipacion });
-      racha = evaluacion.nuevaRacha;
-    }
-    const habilitado = cuotas.length >= 3 && racha === 3;
+      return {
+        pagoAprobado: Boolean(aprobado),
+        diasAnticipacion,
+        beneficiado: dinero(String(cuota.descuento)).centavos > 0
+      };
+    });
+    const habilitado = CalculadorDescuentoPuntualidad.evaluarHistorial(historial);
     const calculo = CalculadorDescuentoPuntualidad.calcularCuota({ canon: dinero(contrato.canonMensual), descuentoHabilitado: habilitado });
     const venceEn = new Date(`${periodo}-${String(contrato.diaVencimiento).padStart(2, '0')}T00:00:00.000Z`);
     const cuota = new Cuota({ id: randomUUID(), contratoId, periodo, venceEn, canonBase: dinero(contrato.canonMensual), descuento: calculo.descuento });

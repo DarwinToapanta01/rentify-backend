@@ -22,12 +22,14 @@ export class GestionarLiquidacionGarantia {
   }
 
   async liquidar(contratoId, arrendadorId) {
-    const contrato = await this.repositorio.buscarContratoArrendador(contratoId, arrendadorId);
-    if (!contrato) throw new ErrorDominio('CONTRATO_NO_ENCONTRADO', 'Contrato no encontrado.');
-    if (contrato.estado !== 'FINALIZADO') throw new ErrorDominio('CONTRATO_NO_FINALIZADO', 'Debe finalizar el contrato antes de liquidar.');
-    if (!contrato.garantia?.confirmadoEn) throw new ErrorDominio('GARANTIA_NO_CONFIRMADA', 'La garantía no está confirmada.');
-    const cargos = await this.repositorio.listarCargosLiquidables(contratoId);
-    const resultado = CalculadorLiquidacionGarantia.calcular(dinero(contrato.garantia.importeRecibido), cargos.map((cargo) => ({ importe: dinero(cargo.importe), aprobado: cargo.estado === 'APROBADO' })));
-    return this.repositorio.liquidarGarantia(contratoId, resultado, this.reloj());
+    return this.repositorio.liquidarGarantiaAtomica({
+      contratoId,
+      arrendadorId,
+      ahora: this.reloj(),
+      calcular: ({ garantiaRecibida, cargos }) => CalculadorLiquidacionGarantia.calcular(
+        dinero(garantiaRecibida),
+        cargos.map((cargo) => ({ importe: dinero(cargo.importe), aprobado: cargo.estado === 'APROBADO' }))
+      )
+    });
   }
 }

@@ -5,6 +5,7 @@ import { ErrorDominio } from '../../src/dominio/errores/ErrorDominio.js';
 import { manejadorErrores } from '../../src/presentacion/middlewares/manejadorErrores.js';
 import { crearRutasContratos } from '../../src/presentacion/rutas/rutasContratos.js';
 import { crearRutasPropiedades } from '../../src/presentacion/rutas/rutasPropiedades.js';
+import { crearRutasInvitaciones } from '../../src/presentacion/rutas/rutasInvitaciones.js';
 
 const ID = '00000000-0000-4000-8000-000000000001';
 const INVITACION = '10000000-0000-4000-8000-000000000001';
@@ -78,6 +79,29 @@ test('Router de propiedades no bloquea rutas posteriores de un arrendatario', as
     assert.equal(contrato.status, 200);
     const propiedad = await fetch(`${base}/propiedades`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
     assert.equal(propiedad.status, 403);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('Router de invitaciones no autentica solicitudes destinadas a contratos', async () => {
+  const app = express();
+  app.use(express.json());
+  let autenticaciones = 0;
+  const auth = (req, _res, next) => {
+    autenticaciones += 1;
+    req.usuario = { id: ID, rol: 'ARRENDATARIO' };
+    next();
+  };
+  const controladorInvitaciones = new Proxy({}, { get: () => ((_req, res) => res.json({ exito: true })) });
+  const controladorContratos = new Proxy({}, { get: () => ((_req, res) => res.json({ exito: true })) });
+  app.use('/api/v1', crearRutasInvitaciones({ middlewareAutenticacion: auth, controlador: controladorInvitaciones }));
+  app.use('/api/v1', crearRutasContratos({ middlewareAutenticacion: auth, controlador: controladorContratos }));
+  const server = app.listen(0);
+  try {
+    const respuesta = await fetch(`http://127.0.0.1:${server.address().port}/api/v1/contratos/${ID}/aceptar-condiciones`, { method: 'POST' });
+    assert.equal(respuesta.status, 200);
+    assert.equal(autenticaciones, 1);
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }

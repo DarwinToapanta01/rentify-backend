@@ -20,6 +20,5 @@ export class RepositorioContratos {
   async actualizarCanonCuota(_cuota, _arrendadorId) { throw new Error('Implementar'); }
   async crearCargo(_datos, _arrendadorId) { throw new Error('Implementar'); }
   async aprobarCargo(_id, _arrendadorId, _ahora) { throw new Error('Implementar'); }
-  async listarCargosLiquidables(_contratoId) { throw new Error('Implementar'); }
-  async liquidarGarantia(_contratoId, _resultado, _ahora) { throw new Error('Implementar'); }
+  async liquidarGarantiaAtomica(_operacion) { throw new Error('Implementar'); }
 }

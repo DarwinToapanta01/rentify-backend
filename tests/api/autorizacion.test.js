@@ -9,12 +9,18 @@ const idArrendatario = '00000000-0000-4000-8000-000000000002';
 test('POST /api/v1/propiedades rechaza con 403 a un ARRENDATARIO antes de ejecutar el controlador', async () => {
   const app = express();
   app.use(express.json());
+  let controladorEjecutado = false;
+  const controlador = new Proxy({}, { get: () => ((_req, res) => {
+    controladorEjecutado = true;
+    return res.status(201).json({ exito: true });
+  }) });
   app.use('/api/v1', crearRutasPropiedades({
     middlewareAutenticacion: crearAutenticar({
       repositorioUsuarios: { buscarPorId: async () => ({ id: idArrendatario, rol: 'ARRENDATARIO' }) },
       obtenerModo: () => 'desarrollo',
       obtenerEntorno: () => 'test'
-    })
+    }),
+    controlador
   }));
   const server = app.listen(0);
   try {
@@ -25,6 +31,7 @@ test('POST /api/v1/propiedades rechaza con 403 a un ARRENDATARIO antes de ejecut
     });
     assert.equal(response.status, 403);
     assert.equal((await response.json()).codigo, 'ACCESO_DENEGADO');
+    assert.equal(controladorEjecutado, false);
   } finally {
     await new Promise((resolver) => server.close(resolver));
   }

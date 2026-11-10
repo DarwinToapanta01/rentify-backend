@@ -25,6 +25,9 @@ export class GestionarContratos {
   async crear(datos, arrendadorId) {
     const invitacion = await this.repositorio.buscarInvitacionAceptada(datos.invitacionId, arrendadorId);
     if (!invitacion) throw new ErrorDominio('INVITACION_NO_ACEPTADA', 'No existe una invitación aceptada y propia.');
+    if (invitacion.destinatarioId === arrendadorId) {
+      throw new ErrorDominio('CONTRATO_CONSIGO_MISMO', 'Un usuario no puede crear un contrato consigo mismo.');
+    }
     const periodos = await this.repositorio.listarPeriodosOcupados(invitacion.unidadId);
     const contrato = ContratoArrendamiento.crear({
       unidadId: invitacion.unidadId,

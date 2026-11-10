@@ -1,4 +1,4 @@
-# Rentify Backend v0.5.1
+# Rentify Backend v0.6.0
 
 Backend académico para propiedades, invitaciones, contratos, garantías, cuotas, pagos y liquidaciones, construido con Node.js, Express, PostgreSQL, Prisma, DDD y arquitectura de cebolla.
 
@@ -12,9 +12,13 @@ Backend académico para propiedades, invitaciones, contratos, garantías, cuotas
 
 No almacene tokens, contraseñas SMTP ni secretos de Auth0 en el repositorio.
 
-## Autenticación y roles
+## Autenticación y capacidades
 
-Rentify valida access tokens Auth0 mediante JWKS. Cada usuario tiene exactamente un rol: `ARRENDADOR` o `ARRENDATARIO`. En desarrollo local puede usarse `x-usuario-demo`; este modo y el correo simulado se rechazan cuando `NODE_ENV=production`.
+Rentify valida access tokens Auth0 mediante JWKS (RS256, emisor, audiencia y expiración). `POST /api/v1/usuarios/registro` crea de forma idempotente el usuario local a partir de un `sub` y correo verificado confiables. Los usuarios nuevos pueden actuar como `ARRENDADOR` y `ARRENDATARIO` con un solo UUID; el campo `rol` se conserva temporalmente para compatibilidad, pero la autorización usa `capacidades` y la relación concreta con cada recurso.
+
+`GET /api/v1/usuarios/me` devuelve `roles` y el campo legado `rol`. `PATCH /api/v1/usuarios/me` permite modificar únicamente nombre, apellido y celular. No existe un `/login` local y PostgreSQL no almacena contraseñas.
+
+En desarrollo local puede usarse `x-usuario-demo` para endpoints de usuarios ya existentes. Este modo se rechaza cuando `NODE_ENV=production`; el registro siempre exige un access token Auth0 válido.
 
 Consulte [docs/AUTENTICACION.md](docs/AUTENTICACION.md), [docs/INVITACIONES.md](docs/INVITACIONES.md) y [docs/REGLAS_NEGOCIO.md](docs/REGLAS_NEGOCIO.md).
 

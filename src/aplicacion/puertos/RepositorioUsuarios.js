@@ -6,4 +6,12 @@ export class RepositorioUsuarios {
   async buscarPorId(_id) {
     throw new Error('Pendiente de implementar');
   }
+
+  async registrarAutenticado(_usuario) {
+    throw new Error('Pendiente de implementar');
+  }
+
+  async actualizarPerfil(_usuario) {
+    throw new Error('Pendiente de implementar');
+  }
 }

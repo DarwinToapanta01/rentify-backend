@@ -13,8 +13,8 @@ function identidadDestinatario(req) {
   const desarrollo = process.env.AUTH_MODO === 'desarrollo' && process.env.NODE_ENV !== 'production';
   return {
     usuarioId: req.usuario.id,
-    correo: desarrollo ? req.usuario.correo : req.autenticacion?.email,
-    correoVerificado: desarrollo ? true : req.autenticacion?.email_verified === true
+    correo: desarrollo ? req.usuario.correo : req.identidadAutenticada?.correo,
+    correoVerificado: desarrollo ? true : req.identidadAutenticada?.correoVerificado === true
   };
 }
 

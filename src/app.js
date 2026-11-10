@@ -16,7 +16,11 @@ export function crearAplicacion(dependencias = crearDependencias()) {
   app.use(cors({ origin: process.env.CORS_ORIGIN?.split(',') ?? 'http://localhost:5173' }));
   app.use(express.json({ limit: '1mb' }));
   app.use('/api/v1/salud', rutasSalud);
-  app.use('/api/v1', crearRutasUsuarios({ middlewareAutenticacion: dependencias.middlewareAutenticacion }));
+  app.use('/api/v1', crearRutasUsuarios({
+    middlewareAutenticacion: dependencias.middlewareAutenticacion,
+    middlewareIdentidadAuth0: dependencias.middlewareIdentidadAuth0,
+    controlador: dependencias.controladores.usuarios
+  }));
   app.use('/api/v1', crearRutasPropiedades({ middlewareAutenticacion: dependencias.middlewareAutenticacion, controlador: dependencias.controladores.propiedades }));
   app.use('/api/v1', crearRutasInvitaciones({ middlewareAutenticacion: dependencias.middlewareAutenticacion, controlador: dependencias.controladores.invitaciones }));
   app.use('/api/v1', crearRutasContratos({ middlewareAutenticacion: dependencias.middlewareAutenticacion, controlador: dependencias.controladores.contratos }));

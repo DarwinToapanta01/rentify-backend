@@ -5,6 +5,7 @@ export class RepositorioContratos {
   async buscarContrato(_id) { throw new Error('Implementar'); }
   async buscarContratoArrendador(_id, _arrendadorId) { throw new Error('Implementar'); }
   async buscarContratoInquilino(_id, _inquilinoId) { throw new Error('Implementar'); }
+  async buscarContratoParticipante(_id, _usuarioId) { throw new Error('Implementar'); }
   async cambiarEstado(_contrato, _estadoEsperado) { throw new Error('Implementar'); }
   async registrarGarantia(_garantia, _inquilinoId) { throw new Error('Implementar'); }
   async confirmarGarantia(_contratoId, _arrendadorId, _confirmadoEn) { throw new Error('Implementar'); }
@@ -13,6 +14,7 @@ export class RepositorioContratos {
   async crearCuota(_cuota, _arrendadorId) { throw new Error('Implementar'); }
   async buscarCuotaInquilino(_id, _inquilinoId) { throw new Error('Implementar'); }
   async buscarCuotaArrendador(_id, _arrendadorId) { throw new Error('Implementar'); }
+  async buscarCuotaParticipante(_id, _usuarioId) { throw new Error('Implementar'); }
   async registrarPago(_cuota, _pago) { throw new Error('Implementar'); }
   async buscarPagoArrendador(_id, _arrendadorId) { throw new Error('Implementar'); }
   async aprobarPago(_pago, _cuota) { throw new Error('Implementar'); }

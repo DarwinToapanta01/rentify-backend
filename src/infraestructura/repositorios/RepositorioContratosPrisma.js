@@ -33,6 +33,9 @@ export class RepositorioContratosPrisma extends RepositorioContratos {
             where: { id: invitacionId, arrendadorId: contrato.arrendadorId, destinatarioId: contrato.inquilinoId, unidadId: contrato.unidadId, estado: 'ACEPTADA', contratoId: null }
           });
           if (!invitacion) throw new ErrorDominio('INVITACION_NO_ACEPTADA', 'La invitación ya no está disponible.');
+          if (invitacion.destinatarioId === invitacion.arrendadorId) {
+            throw new ErrorDominio('CONTRATO_CONSIGO_MISMO', 'Un usuario no puede crear un contrato consigo mismo.');
+          }
           const solapado = await tx.contrato.findFirst({
             where: {
               unidadId: contrato.unidadId,
@@ -75,6 +78,9 @@ export class RepositorioContratosPrisma extends RepositorioContratos {
   buscarContrato(id) { return this.db.contrato.findUnique({ where: { id }, include: incluirContrato }); }
   buscarContratoArrendador(id, arrendadorId) { return this.db.contrato.findFirst({ where: { id, arrendadorId }, include: incluirContrato }); }
   buscarContratoInquilino(id, inquilinoId) { return this.db.contrato.findFirst({ where: { id, inquilinoId }, include: incluirContrato }); }
+  buscarContratoParticipante(id, usuarioId) {
+    return this.db.contrato.findFirst({ where: { id, OR: [{ arrendadorId: usuarioId }, { inquilinoId: usuarioId }] }, include: incluirContrato });
+  }
 
   async cambiarEstado(contrato, estadoEsperado) {
     const resultado = await this.db.contrato.updateMany({
@@ -141,6 +147,13 @@ export class RepositorioContratosPrisma extends RepositorioContratos {
 
   buscarCuotaArrendador(id, arrendadorId) {
     return this.db.cuota.findFirst({ where: { id, contrato: { arrendadorId } }, include: { pagos: true, contrato: true } });
+  }
+
+  buscarCuotaParticipante(id, usuarioId) {
+    return this.db.cuota.findFirst({
+      where: { id, contrato: { OR: [{ arrendadorId: usuarioId }, { inquilinoId: usuarioId }] } },
+      include: { pagos: true, contrato: true }
+    });
   }
 
   async registrarPago(cuota, pago) {

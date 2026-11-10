@@ -1,7 +1,7 @@
 {
   "info": {
-    "name": "Rentify v0.5.0",
-    "description": "Autenticación Auth0/OIDC e invitaciones. En desarrollo copie el token mostrado por el adaptador de correo a invitationToken.",
+    "name": "Rentify v0.6.0",
+    "description": "Registro Auth0, capacidades duales e invitaciones. Para Auth0 real use Authorization Code con PKCE según docs/AUTENTICACION.md.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -12,12 +12,34 @@
     },
     {
       "name": "Autenticación",
-      "item": [{
+      "item": [
+      {
+        "name": "Registrar usuario Auth0",
+        "request": {
+          "method": "POST",
+          "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] },
+          "header": [{ "key": "Content-Type", "value": "application/json", "type": "text" }],
+          "body": { "mode": "raw", "raw": "{\n  \"nombre\": \"Ada\",\n  \"apellido\": \"Lovelace\",\n  \"celular\": \"+593999999999\"\n}" },
+          "url": "{{baseUrl}}/api/v1/usuarios/registro"
+        },
+        "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test(\"Usuario registrado o recuperado\", () => pm.response.to.have.status(201));"] } }]
+      },
+      {
         "name": "Usuario actual",
         "request": {
           "method": "GET",
           "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] },
           "header": [{ "key": "x-usuario-demo", "value": "{{usuarioDemo}}", "type": "text", "disabled": true }],
+          "url": "{{baseUrl}}/api/v1/usuarios/me"
+        }
+      },
+      {
+        "name": "Actualizar perfil",
+        "request": {
+          "method": "PATCH",
+          "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] },
+          "header": [{ "key": "Content-Type", "value": "application/json", "type": "text" }, { "key": "x-usuario-demo", "value": "{{usuarioDemo}}", "type": "text", "disabled": true }],
+          "body": { "mode": "raw", "raw": "{\n  \"nombre\": \"Ada\",\n  \"apellido\": \"Lovelace\",\n  \"celular\": \"+593999999999\"\n}" },
           "url": "{{baseUrl}}/api/v1/usuarios/me"
         }
       }]

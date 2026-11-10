@@ -1,8 +1,11 @@
 import { Router } from 'express';
-import { obtenerUsuarioActual } from '../controladores/ControladorUsuarios.js';
+import { validar } from '../middlewares/validar.js';
+import { actualizarPerfilSchema, registrarUsuarioSchema } from '../validadores/esquemasUsuarios.js';
 
-export function crearRutasUsuarios({ middlewareAutenticacion }) {
+export function crearRutasUsuarios({ middlewareAutenticacion, middlewareIdentidadAuth0, controlador }) {
   const rutas = Router();
-  rutas.get('/usuarios/me', middlewareAutenticacion, obtenerUsuarioActual);
+  rutas.post('/usuarios/registro', middlewareIdentidadAuth0, validar(registrarUsuarioSchema), controlador.registrar);
+  rutas.get('/usuarios/me', middlewareAutenticacion, controlador.obtenerActual);
+  rutas.patch('/usuarios/me', middlewareAutenticacion, validar(actualizarPerfilSchema), controlador.actualizarActual);
   return rutas;
 }

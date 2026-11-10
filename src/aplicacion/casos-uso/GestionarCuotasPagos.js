@@ -37,9 +37,7 @@ export class GestionarCuotasPagos {
   }
 
   async listar(contratoId, usuario) {
-    const contrato = usuario.rol === 'ARRENDADOR'
-      ? await this.repositorio.buscarContratoArrendador(contratoId, usuario.id)
-      : await this.repositorio.buscarContratoInquilino(contratoId, usuario.id);
+    const contrato = await this.repositorio.buscarContratoParticipante(contratoId, usuario.id);
     if (!contrato) throw new ErrorDominio('CONTRATO_NO_ENCONTRADO', 'Contrato no encontrado.');
     return this.repositorio.listarCuotas(contratoId);
   }
@@ -81,6 +79,7 @@ export class GestionarCuotasPagos {
   async aprobarPago(pagoId, arrendadorId) {
     const fila = await this.repositorio.buscarPagoArrendador(pagoId, arrendadorId);
     if (!fila) throw new ErrorDominio('PAGO_NO_ENCONTRADO', 'Pago no encontrado.');
+    if (fila.inquilinoId === arrendadorId) throw new ErrorDominio('ACCESO_DENEGADO', 'Un usuario no puede aprobar su propio pago.');
     const cuota = mapearCuota(fila.cuota);
     const pago = pagoDominio(fila);
     const diasAtraso = diasEntre(cuota.venceEn, pago.presentadoEn);
@@ -94,6 +93,7 @@ export class GestionarCuotasPagos {
   async rechazarPago(pagoId, arrendadorId, observacion) {
     const fila = await this.repositorio.buscarPagoArrendador(pagoId, arrendadorId);
     if (!fila) throw new ErrorDominio('PAGO_NO_ENCONTRADO', 'Pago no encontrado.');
+    if (fila.inquilinoId === arrendadorId) throw new ErrorDominio('ACCESO_DENEGADO', 'Un usuario no puede revisar su propio pago.');
     const cuota = mapearCuota(fila.cuota);
     const pago = pagoDominio(fila);
     pago.rechazar(observacion, this.reloj());
@@ -102,9 +102,7 @@ export class GestionarCuotasPagos {
   }
 
   async consultarMora(cuotaId, usuario) {
-    const fila = usuario.rol === 'ARRENDADOR'
-      ? await this.repositorio.buscarCuotaArrendador(cuotaId, usuario.id)
-      : await this.repositorio.buscarCuotaInquilino(cuotaId, usuario.id);
+    const fila = await this.repositorio.buscarCuotaParticipante(cuotaId, usuario.id);
     if (!fila) throw new ErrorDominio('CUOTA_NO_ENCONTRADA', 'Cuota no encontrada.');
     const cuota = mapearCuota(fila);
     const corte = cuota.pagadaEn ?? this.reloj();

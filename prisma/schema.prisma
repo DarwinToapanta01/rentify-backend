@@ -83,6 +83,7 @@ model Usuario {
   correo              String       @unique
   celular             String?
   rol                 RolUsuario
+  capacidades         RolUsuario[] @default([ARRENDADOR, ARRENDATARIO])
   creadoEn            DateTime     @default(now())
   propiedades         Propiedad[]
   contratos           Contrato[]   @relation("ContratosInquilino")

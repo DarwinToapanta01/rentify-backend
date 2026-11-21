@@ -2,6 +2,7 @@ import { AceptarInvitacion } from '../aplicacion/casos-uso/AceptarInvitacion.js'
 import { ActualizarPerfilUsuario } from '../aplicacion/casos-uso/ActualizarPerfilUsuario.js';
 import { CancelarInvitacion } from '../aplicacion/casos-uso/CancelarInvitacion.js';
 import { ConsultarInvitaciones } from '../aplicacion/casos-uso/ConsultarInvitaciones.js';
+import { ConsultarPaneles } from '../aplicacion/casos-uso/ConsultarPaneles.js';
 import { CrearInvitacion } from '../aplicacion/casos-uso/CrearInvitacion.js';
 import { GestionarContratos } from '../aplicacion/casos-uso/GestionarContratos.js';
 import { GestionarCuotasPagos } from '../aplicacion/casos-uso/GestionarCuotasPagos.js';
@@ -15,6 +16,7 @@ import { VerificadorTokenAuth0 } from '../infraestructura/autenticacion/Verifica
 import { crearServicioCorreoInvitaciones } from '../infraestructura/correo/crearServicioCorreoInvitaciones.js';
 import { obtenerPrisma } from '../infraestructura/persistencia/clientePrisma.js';
 import { RepositorioContratosPrisma } from '../infraestructura/repositorios/RepositorioContratosPrisma.js';
+import { RepositorioConsultasPanelesPrisma } from '../infraestructura/repositorios/RepositorioConsultasPanelesPrisma.js';
 import { RepositorioInvitacionesPrisma } from '../infraestructura/repositorios/RepositorioInvitacionesPrisma.js';
 import { RepositorioPropiedadesPrisma } from '../infraestructura/repositorios/RepositorioPropiedadesPrisma.js';
 import { RepositorioUsuariosPrisma } from '../infraestructura/repositorios/RepositorioUsuariosPrisma.js';
@@ -35,8 +37,10 @@ export function crearDependencias({
   const repositorioPropiedades = new RepositorioPropiedadesPrisma(prisma);
   const repositorioInvitaciones = new RepositorioInvitacionesPrisma(prisma);
   const repositorioContratos = new RepositorioContratosPrisma(prisma);
+  const repositorioConsultasPaneles = new RepositorioConsultasPanelesPrisma(prisma);
 
   const casosContratos = {
+    consultas: new ConsultarPaneles(repositorioConsultasPaneles),
     contratos: new GestionarContratos({ repositorio: repositorioContratos, reloj }),
     cuotas: new GestionarCuotasPagos({
       repositorio: repositorioContratos,

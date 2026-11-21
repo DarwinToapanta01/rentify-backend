@@ -1,7 +1,7 @@
 {
   "info": {
-    "name": "Rentify v0.6.0",
-    "description": "Registro Auth0, capacidades duales e invitaciones. Para Auth0 real use Authorization Code con PKCE según docs/AUTENTICACION.md.",
+    "name": "Rentify v0.7.0",
+    "description": "API para paneles de arrendador y arrendatario. No contiene tokens reales. Para Auth0 use Authorization Code con PKCE según docs/AUTENTICACION.md.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -11,7 +11,7 @@
       "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"] } }]
     },
     {
-      "name": "Autenticación",
+      "name": "Autenticación y usuarios",
       "item": [
       {
         "name": "Registrar usuario Auth0",
@@ -45,7 +45,7 @@
       }]
     },
     {
-      "name": "Propiedades",
+      "name": "Propiedades y unidades",
       "item": [
         {
           "name": "Listar propias",
@@ -172,6 +172,51 @@
       ]
     },
     {
+      "name": "Contratos",
+      "item": [
+        {
+          "name": "Listar como arrendador",
+          "request": { "method": "GET", "header": [{ "key": "x-usuario-demo", "value": "{{usuarioDemo}}", "disabled": true }], "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] }, "url": "{{baseUrl}}/api/v1/contratos?relacion=ARRENDADOR&pagina=1&limite=20&ordenar=creadoEn&direccion=desc" }
+        },
+        {
+          "name": "Listar como arrendatario",
+          "request": { "method": "GET", "header": [{ "key": "x-usuario-demo", "value": "{{arrendatarioDemo}}", "disabled": true }], "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessTokenArrendatario}}", "type": "string" }] }, "url": "{{baseUrl}}/api/v1/contratos?relacion=ARRENDATARIO&estado=ACTIVO&pagina=1&limite=20" }
+        },
+        {
+          "name": "Detalle de contrato participante",
+          "request": { "method": "GET", "header": [{ "key": "x-usuario-demo", "value": "{{usuarioDemo}}", "disabled": true }], "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] }, "url": "{{baseUrl}}/api/v1/contratos/{{contratoId}}" }
+        }
+      ]
+    },
+    {
+      "name": "Cuotas",
+      "item": [{
+        "name": "Listar cuotas filtradas",
+        "request": { "method": "GET", "header": [{ "key": "x-usuario-demo", "value": "{{arrendatarioDemo}}", "disabled": true }], "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessTokenArrendatario}}", "type": "string" }] }, "url": "{{baseUrl}}/api/v1/contratos/{{contratoId}}/cuotas?estado=PENDIENTE&periodoDesde=2026-01&periodoHasta=2026-12&pagina=1&limite=20" }
+      }]
+    },
+    {
+      "name": "Pagos",
+      "item": [{
+        "name": "Historial de pagos del contrato",
+        "request": { "method": "GET", "header": [{ "key": "x-usuario-demo", "value": "{{arrendatarioDemo}}", "disabled": true }], "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessTokenArrendatario}}", "type": "string" }] }, "url": "{{baseUrl}}/api/v1/contratos/{{contratoId}}/pagos?pagina=1&limite=20" }
+      }]
+    },
+    {
+      "name": "Garantías y cargos",
+      "item": [
+        { "name": "Consultar garantía", "request": { "method": "GET", "header": [{ "key": "x-usuario-demo", "value": "{{arrendatarioDemo}}", "disabled": true }], "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessTokenArrendatario}}", "type": "string" }] }, "url": "{{baseUrl}}/api/v1/contratos/{{contratoId}}/garantia" } },
+        { "name": "Listar cargos", "request": { "method": "GET", "header": [{ "key": "x-usuario-demo", "value": "{{arrendatarioDemo}}", "disabled": true }], "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessTokenArrendatario}}", "type": "string" }] }, "url": "{{baseUrl}}/api/v1/contratos/{{contratoId}}/cargos?pagina=1&limite=20" } }
+      ]
+    },
+    {
+      "name": "Resúmenes de panel",
+      "item": [
+        { "name": "Resumen arrendador", "request": { "method": "GET", "header": [{ "key": "x-usuario-demo", "value": "{{usuarioDemo}}", "disabled": true }], "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] }, "url": "{{baseUrl}}/api/v1/panel/arrendador/resumen" } },
+        { "name": "Resumen arrendatario", "request": { "method": "GET", "header": [{ "key": "x-usuario-demo", "value": "{{arrendatarioDemo}}", "disabled": true }], "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessTokenArrendatario}}", "type": "string" }] }, "url": "{{baseUrl}}/api/v1/panel/arrendatario/resumen" } }
+      ]
+    },
+    {
       "name": "EVIDENCIAS - CINCO REGLAS DDD",
       "description": "Ejecute npm run db:seed y luego estas solicitudes en orden. Los endpoints usan los casos de uso reales.",
       "item": [
@@ -264,6 +309,7 @@
     { "key": "unidadId", "value": "" },
     { "key": "invitacionId", "value": "" },
     { "key": "invitationToken", "value": "" }
+    ,{ "key": "contratoId", "value": "" }
     ,{ "key": "contratoPuntualidadId", "value": "30000000-0000-4000-8000-000000000001" }
     ,{ "key": "contratoDisponibilidadId", "value": "30000000-0000-4000-8000-000000000002" }
     ,{ "key": "invitacionDisponibilidadId", "value": "20000000-0000-4000-8000-000000000001" }

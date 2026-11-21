@@ -1,4 +1,4 @@
-# Rentify Backend v0.6.0
+# Rentify Backend v0.7.0
 
 Backend académico para propiedades, invitaciones, contratos, garantías, cuotas, pagos y liquidaciones, construido con Node.js, Express, PostgreSQL, Prisma, DDD y arquitectura de cebolla.
 
@@ -21,6 +21,14 @@ Rentify valida access tokens Auth0 mediante JWKS (RS256, emisor, audiencia y exp
 En desarrollo local puede usarse `x-usuario-demo` para endpoints de usuarios ya existentes. Este modo se rechaza cuando `NODE_ENV=production`; el registro siempre exige un access token Auth0 válido.
 
 Consulte [docs/AUTENTICACION.md](docs/AUTENTICACION.md), [docs/INVITACIONES.md](docs/INVITACIONES.md) y [docs/REGLAS_NEGOCIO.md](docs/REGLAS_NEGOCIO.md).
+
+## Consultas para paneles
+
+La API ofrece listados de contratos por relación (`TODOS`, `ARRENDADOR` o `ARRENDATARIO`), detalle contractual protegido, cuotas filtradas, historial de pagos, garantía, cargos y resúmenes ligeros para ambos paneles. Todos los filtros se combinan con el UUID autenticado; el cliente nunca selecciona el usuario cuyos datos desea consultar.
+
+Los listados nuevos responden con `items` y metadatos `paginacion`. El límite máximo es 100. `GET /contratos/:id/cuotas` conserva la respuesta histórica sin paginar cuando no se envían filtros, para no romper consumidores anteriores.
+
+El inventario completo y ejemplos están en [docs/API_V070.md](docs/API_V070.md). La especificación OpenAPI 3.1 está en [docs/openapi.yaml](docs/openapi.yaml).
 
 ## Invitaciones
 

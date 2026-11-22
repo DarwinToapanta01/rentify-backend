@@ -120,15 +120,28 @@ export class RepositorioContratosPrisma extends RepositorioContratos {
   }
 
   async activarContrato(contrato) {
-    return this.db.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${contrato.unidadId}))::text AS bloqueo`;
-      const actual = await tx.contrato.findFirst({ where: { id: contrato.id, arrendadorId: contrato.arrendadorId, estado: 'PENDIENTE_GARANTIA', garantia: { confirmadoEn: { not: null } } } });
-      if (!actual) throw new ErrorDominio('GARANTIA_NO_CONFIRMADA', 'El contrato no está listo para activarse.');
-      const otraOcupacion = await tx.ocupacionContrato.findFirst({ where: { unidadId: contrato.unidadId, contratoId: { not: contrato.id }, estado: { not: 'ENTREGADA' } } });
-      if (otraOcupacion) throw new ErrorDominio('UNIDAD_OCUPADA', 'La unidad conserva una ocupación sin entrega confirmada.');
-      await tx.ocupacionContrato.create({ data: { contratoId: contrato.id, unidadId: contrato.unidadId, estado: 'OCUPADA', ocupadaEn: new Date() } });
-      return tx.contrato.update({ where: { id: contrato.id }, data: { estado: 'ACTIVO' }, include: incluirContrato });
-    }, { isolationLevel: 'Serializable' });
+    const ocupadaEn = new Date();
+    for (let intento = 0; intento < 3; intento += 1) {
+      try {
+        return await this.db.$transaction(async (tx) => {
+          await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${contrato.unidadId}))::text AS bloqueo`;
+          const actual = await tx.contrato.findFirst({ where: { id: contrato.id, arrendadorId: contrato.arrendadorId, estado: 'PENDIENTE_GARANTIA', garantia: { confirmadoEn: { not: null } } } });
+          if (!actual) throw new ErrorDominio('GARANTIA_NO_CONFIRMADA', 'El contrato no está listo para activarse.');
+          const otraOcupacion = await tx.ocupacionContrato.findFirst({ where: { unidadId: contrato.unidadId, contratoId: { not: contrato.id }, estado: { not: 'ENTREGADA' } } });
+          if (otraOcupacion) throw new ErrorDominio('UNIDAD_OCUPADA', 'La unidad conserva una ocupación sin entrega confirmada.');
+          await tx.ocupacionContrato.create({ data: { contratoId: contrato.id, unidadId: contrato.unidadId, estado: 'OCUPADA', ocupadaEn } });
+          return tx.contrato.update({ where: { id: contrato.id }, data: { estado: 'ACTIVO' }, include: incluirContrato });
+        }, { isolationLevel: 'Serializable' });
+      } catch (error) {
+        if (error instanceof ErrorDominio) throw error;
+        if (error?.code === 'P2034') {
+          if (intento < 2) continue;
+          throw new ErrorDominio('ACTIVACION_NO_DISPONIBLE', 'No fue posible activar el contrato por concurrencia.');
+        }
+        throw error;
+      }
+    }
+    throw new ErrorDominio('ACTIVACION_NO_DISPONIBLE', 'No fue posible activar el contrato.');
   }
 
   listarCuotas(contratoId) {

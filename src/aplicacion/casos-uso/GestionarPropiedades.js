@@ -47,6 +47,8 @@ export class GestionarPropiedades {
   async disponibilidad(unidadId,arrendadorId,inicio,fin){
     const unidad=await this.obtenerUnidad(unidadId,arrendadorId);
     if(!unidad.habilitada) return {disponible:false,motivo:'UNIDAD_DESHABILITADA'};
+    const ocupaciones=await this.repositorio.consultarOcupacionesNoResueltas(unidadId);
+    if(ocupaciones.length) return {disponible:false,motivo:'OCUPACION_NO_RESUELTA'};
     const contratos=await this.repositorio.consultarContratosSolapados(unidadId,inicio,fin);
     return {disponible:contratos.length===0,motivo:contratos.length?'CONTRATO_SOLAPADO':null};
   }

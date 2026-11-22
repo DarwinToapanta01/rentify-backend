@@ -1,6 +1,6 @@
 {
   "name": "rentify-backend",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "private": true,
   "type": "module",
   "description": "Backend de Rentify con DDD y arquitectura de cebolla",

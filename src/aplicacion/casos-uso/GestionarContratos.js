@@ -84,7 +84,7 @@ export class GestionarContratos {
     const datos = await this.repositorio.buscarContratoArrendador(id, arrendadorId);
     if (!datos) throw new ErrorDominio('CONTRATO_NO_ENCONTRADO', 'Contrato no encontrado.');
     const contrato = mapearContrato(datos);
-    contrato.finalizar();
-    return this.repositorio.cambiarEstado(contrato, 'ACTIVO');
+    contrato.finalizar({ entregaConfirmada: datos.ocupacion?.estado === 'ENTREGADA' });
+    return this.repositorio.finalizarConEntrega(id, arrendadorId);
   }
 }

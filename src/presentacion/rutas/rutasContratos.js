@@ -1,12 +1,13 @@
 import { Router } from 'express';
 import { autorizarRoles } from '../middlewares/autorizarRoles.js';
 import { validar } from '../middlewares/validar.js';
-import { contratoIdParams, crearContratoSchema, listarCargosQuery, listarContratosQuery, listarCuotasQuery, listarPagosQuery, modificarCuotaSchema, rechazarPagoSchema, registrarCargoSchema, registrarGarantiaSchema, registrarPagoSchema } from '../validadores/esquemasContratos.js';
+import { contratoIdParams, crearContratoSchema, listarCargosQuery, listarContratosQuery, listarCuotasQuery, listarPagosQuery, modificarCuotaSchema, proponerRenovacionSchema, rechazarPagoSchema, registrarCargoSchema, registrarGarantiaSchema, registrarPagoSchema, renovacionIdParams, situacionesContratoQuery } from '../validadores/esquemasContratos.js';
 
 export function crearRutasContratos({ middlewareAutenticacion, controlador }) {
   const rutas = Router();
   const autenticar = [middlewareAutenticacion];
   rutas.get('/contratos', ...autenticar, autorizarRoles('ARRENDADOR', 'ARRENDATARIO'), validar(listarContratosQuery, 'query'), controlador.listarContratos);
+  rutas.get('/contratos/situaciones', ...autenticar, autorizarRoles('ARRENDADOR', 'ARRENDATARIO'), validar(situacionesContratoQuery, 'query'), controlador.consultarSituaciones);
   rutas.post('/contratos', ...autenticar, autorizarRoles('ARRENDADOR'), validar(crearContratoSchema), controlador.crear);
   rutas.get('/contratos/:id', ...autenticar, autorizarRoles('ARRENDADOR', 'ARRENDATARIO'), validar(contratoIdParams, 'params'), controlador.obtenerContrato);
   rutas.post('/contratos/:id/aceptar-condiciones', ...autenticar, autorizarRoles('ARRENDATARIO'), validar(contratoIdParams, 'params'), controlador.aceptarCondiciones);
@@ -14,6 +15,13 @@ export function crearRutasContratos({ middlewareAutenticacion, controlador }) {
   rutas.post('/contratos/:id/garantia/confirmar', ...autenticar, autorizarRoles('ARRENDADOR'), validar(contratoIdParams, 'params'), controlador.confirmarGarantia);
   rutas.post('/contratos/:id/activar', ...autenticar, autorizarRoles('ARRENDADOR'), validar(contratoIdParams, 'params'), controlador.activar);
   rutas.post('/contratos/:id/finalizar', ...autenticar, autorizarRoles('ARRENDADOR'), validar(contratoIdParams, 'params'), controlador.finalizar);
+  rutas.post('/contratos/:id/renovaciones', ...autenticar, autorizarRoles('ARRENDADOR'), validar(contratoIdParams, 'params'), validar(proponerRenovacionSchema), controlador.proponerRenovacion);
+  rutas.get('/contratos/:id/renovaciones', ...autenticar, autorizarRoles('ARRENDADOR', 'ARRENDATARIO'), validar(contratoIdParams, 'params'), controlador.listarRenovaciones);
+  rutas.post('/renovaciones/:renovacionId/aceptar', ...autenticar, autorizarRoles('ARRENDATARIO'), validar(renovacionIdParams, 'params'), controlador.aceptarRenovacion);
+  rutas.post('/renovaciones/:renovacionId/rechazar', ...autenticar, autorizarRoles('ARRENDATARIO'), validar(renovacionIdParams, 'params'), controlador.rechazarRenovacion);
+  rutas.get('/contratos/:id/ocupacion', ...autenticar, autorizarRoles('ARRENDADOR', 'ARRENDATARIO'), validar(contratoIdParams, 'params'), controlador.consultarOcupacion);
+  rutas.post('/contratos/:id/entrega/solicitar', ...autenticar, autorizarRoles('ARRENDATARIO'), validar(contratoIdParams, 'params'), controlador.solicitarEntrega);
+  rutas.post('/contratos/:id/entrega/confirmar', ...autenticar, autorizarRoles('ARRENDADOR'), validar(contratoIdParams, 'params'), controlador.confirmarEntrega);
   rutas.get('/contratos/:id/cuotas', ...autenticar, autorizarRoles('ARRENDADOR', 'ARRENDATARIO'), validar(contratoIdParams, 'params'), validar(listarCuotasQuery, 'query'), controlador.listarCuotas);
   rutas.get('/contratos/:id/pagos', ...autenticar, autorizarRoles('ARRENDADOR', 'ARRENDATARIO'), validar(contratoIdParams, 'params'), validar(listarPagosQuery, 'query'), controlador.listarPagos);
   rutas.get('/contratos/:id/garantia', ...autenticar, autorizarRoles('ARRENDADOR', 'ARRENDATARIO'), validar(contratoIdParams, 'params'), controlador.obtenerGarantia);

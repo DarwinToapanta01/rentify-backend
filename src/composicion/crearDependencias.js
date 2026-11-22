@@ -5,6 +5,7 @@ import { ConsultarInvitaciones } from '../aplicacion/casos-uso/ConsultarInvitaci
 import { ConsultarPaneles } from '../aplicacion/casos-uso/ConsultarPaneles.js';
 import { CrearInvitacion } from '../aplicacion/casos-uso/CrearInvitacion.js';
 import { GestionarContratos } from '../aplicacion/casos-uso/GestionarContratos.js';
+import { GestionarCicloContrato } from '../aplicacion/casos-uso/GestionarCicloContrato.js';
 import { GestionarCuotasPagos } from '../aplicacion/casos-uso/GestionarCuotasPagos.js';
 import { GestionarLiquidacionGarantia } from '../aplicacion/casos-uso/GestionarLiquidacionGarantia.js';
 import { GestionarPropiedades } from '../aplicacion/casos-uso/GestionarPropiedades.js';
@@ -41,6 +42,7 @@ export function crearDependencias({
 
   const casosContratos = {
     consultas: new ConsultarPaneles(repositorioConsultasPaneles),
+    ciclo: new GestionarCicloContrato({ repositorio: repositorioContratos, reloj }),
     contratos: new GestionarContratos({ repositorio: repositorioContratos, reloj }),
     cuotas: new GestionarCuotasPagos({
       repositorio: repositorioContratos,

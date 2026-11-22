@@ -23,4 +23,14 @@ export class RepositorioContratos {
   async crearCargo(_datos, _arrendadorId) { throw new Error('Implementar'); }
   async aprobarCargo(_id, _arrendadorId, _ahora) { throw new Error('Implementar'); }
   async liquidarGarantiaAtomica(_operacion) { throw new Error('Implementar'); }
+  async proponerRenovacionAtomica(_renovacion) { throw new Error('Implementar'); }
+  async buscarRenovacionInquilino(_id, _inquilinoId) { throw new Error('Implementar'); }
+  async aceptarRenovacionAtomica(_renovacion) { throw new Error('Implementar'); }
+  async rechazarRenovacion(_renovacion) { throw new Error('Implementar'); }
+  async listarRenovaciones(_contratoId, _usuarioId) { throw new Error('Implementar'); }
+  async buscarOcupacionParticipante(_contratoId, _usuarioId) { throw new Error('Implementar'); }
+  async solicitarEntregaAtomica(_contratoId, _inquilinoId, _ahora) { throw new Error('Implementar'); }
+  async confirmarEntregaAtomica(_contratoId, _arrendadorId, _ahora) { throw new Error('Implementar'); }
+  async finalizarConEntrega(_contratoId, _arrendadorId) { throw new Error('Implementar'); }
+  async listarContratosCiclo(_usuarioId, _relacion) { throw new Error('Implementar'); }
 }

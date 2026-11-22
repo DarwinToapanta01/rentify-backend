@@ -4,7 +4,7 @@ import { RepositorioContratos } from '../../aplicacion/puertos/RepositorioContra
 
 const fechaISO = (fecha) => new Date(fecha).toISOString().slice(0, 10);
 const decimal = (dinero) => (dinero.centavos / 100).toFixed(2);
-const incluirContrato = { garantia: { include: { liquidacion: true } }, unidad: { include: { propiedad: true } } };
+const incluirContrato = { garantia: { include: { liquidacion: true } }, ocupacion: true, unidad: { include: { propiedad: true } } };
 
 export class RepositorioContratosPrisma extends RepositorioContratos {
   constructor(prisma) {
@@ -36,6 +36,10 @@ export class RepositorioContratosPrisma extends RepositorioContratos {
           if (invitacion.destinatarioId === invitacion.arrendadorId) {
             throw new ErrorDominio('CONTRATO_CONSIGO_MISMO', 'Un usuario no puede crear un contrato consigo mismo.');
           }
+          const ocupacionNoResuelta = await tx.ocupacionContrato.findFirst({
+            where: { unidadId: contrato.unidadId, estado: { not: 'ENTREGADA' } }, select: { id: true }
+          });
+          if (ocupacionNoResuelta) throw new ErrorDominio('UNIDAD_OCUPADA', 'La unidad conserva una ocupación sin entrega confirmada.');
           const solapado = await tx.contrato.findFirst({
             where: {
               unidadId: contrato.unidadId,
@@ -120,6 +124,9 @@ export class RepositorioContratosPrisma extends RepositorioContratos {
       await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${contrato.unidadId}))::text AS bloqueo`;
       const actual = await tx.contrato.findFirst({ where: { id: contrato.id, arrendadorId: contrato.arrendadorId, estado: 'PENDIENTE_GARANTIA', garantia: { confirmadoEn: { not: null } } } });
       if (!actual) throw new ErrorDominio('GARANTIA_NO_CONFIRMADA', 'El contrato no está listo para activarse.');
+      const otraOcupacion = await tx.ocupacionContrato.findFirst({ where: { unidadId: contrato.unidadId, contratoId: { not: contrato.id }, estado: { not: 'ENTREGADA' } } });
+      if (otraOcupacion) throw new ErrorDominio('UNIDAD_OCUPADA', 'La unidad conserva una ocupación sin entrega confirmada.');
+      await tx.ocupacionContrato.create({ data: { contratoId: contrato.id, unidadId: contrato.unidadId, estado: 'OCUPADA', ocupadaEn: new Date() } });
       return tx.contrato.update({ where: { id: contrato.id }, data: { estado: 'ACTIVO' }, include: incluirContrato });
     }, { isolationLevel: 'Serializable' });
   }
@@ -270,5 +277,146 @@ export class RepositorioContratosPrisma extends RepositorioContratos {
       }
     }
     throw new ErrorDominio('LIQUIDACION_NO_DISPONIBLE', 'No fue posible liquidar la garantía.');
+  }
+
+  async proponerRenovacionAtomica(renovacion) {
+    for (let intento = 0; intento < 3; intento += 1) {
+      try {
+        return await this.db.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${renovacion.contratoId}))::text AS bloqueo`;
+        const contrato = await tx.contrato.findFirst({
+          where: { id: renovacion.contratoId, arrendadorId: renovacion.arrendadorId, estado: 'ACTIVO' },
+          include: { ocupacion: true }
+        });
+        if (!contrato || contrato.inquilinoId !== renovacion.inquilinoId) throw new ErrorDominio('CONTRATO_NO_RENOVABLE', 'El contrato no puede renovarse.');
+        if (contrato.ocupacion?.estado === 'ENTREGADA') throw new ErrorDominio('CONTRATO_NO_RENOVABLE', 'La unidad ya fue entregada.');
+        if (fechaISO(contrato.fin) !== renovacion.inicioPropuesto) throw new ErrorDominio('RENOVACION_DESACTUALIZADA', 'El período contractual cambió.');
+        const otraOcupacion = await tx.ocupacionContrato.findFirst({ where: { unidadId: contrato.unidadId, contratoId: { not: contrato.id }, estado: { not: 'ENTREGADA' } } });
+        if (otraOcupacion) throw new ErrorDominio('UNIDAD_OCUPADA', 'Existe otra ocupación sin resolver en la unidad.');
+        const solapado = await tx.contrato.findFirst({
+          where: {
+            unidadId: contrato.unidadId, id: { not: contrato.id }, estado: { in: ['PENDIENTE_ACEPTACION', 'PENDIENTE_GARANTIA', 'ACTIVO'] },
+            inicio: { lt: new Date(`${renovacion.finPropuesto}T00:00:00.000Z`) },
+            fin: { gt: new Date(`${renovacion.inicioPropuesto}T00:00:00.000Z`) }
+          }
+        });
+        if (solapado) throw new ErrorDominio('UNIDAD_NO_DISPONIBLE', 'La renovación se superpone con otra reserva.');
+        return tx.renovacionContrato.create({ data: {
+          contratoId: renovacion.contratoId, arrendadorId: renovacion.arrendadorId, inquilinoId: renovacion.inquilinoId,
+          inicioAnterior: new Date(`${renovacion.inicioAnterior}T00:00:00.000Z`), finAnterior: new Date(`${renovacion.finAnterior}T00:00:00.000Z`),
+          inicioPropuesto: new Date(`${renovacion.inicioPropuesto}T00:00:00.000Z`), finPropuesto: new Date(`${renovacion.finPropuesto}T00:00:00.000Z`),
+          canonAnterior: decimal(renovacion.canonAnterior), canonPropuesto: decimal(renovacion.canonPropuesto), versionTerminos: renovacion.versionTerminos,
+          propuestaEn: renovacion.propuestaEn
+        } });
+        }, { isolationLevel: 'Serializable' });
+      } catch (error) {
+        if (error instanceof ErrorDominio) throw error;
+        if (error?.code === 'P2034' && intento < 2) continue;
+        if (error?.code === 'P2002') throw new ErrorDominio('RENOVACION_PENDIENTE', 'El contrato ya tiene una renovación pendiente.');
+        throw error;
+      }
+    }
+    throw new ErrorDominio('RENOVACION_NO_DISPONIBLE', 'No fue posible registrar la renovación.');
+  }
+
+  buscarRenovacionInquilino(id, inquilinoId) {
+    return this.db.renovacionContrato.findFirst({ where: { id, inquilinoId }, include: { contrato: { include: { ocupacion: true } } } });
+  }
+
+  async aceptarRenovacionAtomica(renovacion) {
+    for (let intento = 0; intento < 3; intento += 1) {
+      try {
+        return await this.db.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${renovacion.contratoId}))::text AS bloqueo`;
+        const actual = await tx.renovacionContrato.findFirst({ where: { id: renovacion.id, inquilinoId: renovacion.inquilinoId }, include: { contrato: { include: { ocupacion: true } } } });
+        if (!actual) throw new ErrorDominio('RENOVACION_NO_ENCONTRADA', 'Renovación no encontrada.');
+        if (actual.estado === 'ACEPTADA') return actual;
+        if (actual.estado !== 'PENDIENTE') throw new ErrorDominio('RENOVACION_NO_PENDIENTE', 'La renovación ya fue decidida.');
+        const contrato = actual.contrato;
+        if (contrato.estado !== 'ACTIVO' || contrato.ocupacion?.estado === 'ENTREGADA' || fechaISO(contrato.fin) !== fechaISO(actual.inicioPropuesto)) {
+          throw new ErrorDominio('RENOVACION_DESACTUALIZADA', 'El contrato ya no admite esta renovación.');
+        }
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${contrato.unidadId}))::text AS bloqueo_unidad`;
+        const otraOcupacion = await tx.ocupacionContrato.findFirst({ where: { unidadId: contrato.unidadId, contratoId: { not: contrato.id }, estado: { not: 'ENTREGADA' } } });
+        if (otraOcupacion) throw new ErrorDominio('UNIDAD_OCUPADA', 'Existe otra ocupación sin resolver en la unidad.');
+        const solapado = await tx.contrato.findFirst({ where: {
+          unidadId: contrato.unidadId, id: { not: contrato.id }, estado: { in: ['PENDIENTE_ACEPTACION', 'PENDIENTE_GARANTIA', 'ACTIVO'] },
+          inicio: { lt: actual.finPropuesto }, fin: { gt: actual.inicioPropuesto }
+        } });
+        if (solapado) throw new ErrorDominio('UNIDAD_NO_DISPONIBLE', 'La renovación se superpone con otra reserva.');
+        await tx.contrato.update({ where: { id: contrato.id }, data: { fin: actual.finPropuesto, canonMensual: actual.canonPropuesto, versionTerminos: actual.versionTerminos ?? contrato.versionTerminos } });
+        return tx.renovacionContrato.update({ where: { id: actual.id }, data: { estado: 'ACEPTADA', aceptadaEn: renovacion.aceptadaEn } });
+        }, { isolationLevel: 'Serializable' });
+      } catch (error) {
+        if (error instanceof ErrorDominio) throw error;
+        if (error?.code === 'P2034' && intento < 2) continue;
+        if (error?.message?.includes('Contrato_unidad_periodo_no_solapado')) throw new ErrorDominio('UNIDAD_NO_DISPONIBLE', 'La renovación se superpone con otra reserva.');
+        throw error;
+      }
+    }
+    throw new ErrorDominio('RENOVACION_NO_DISPONIBLE', 'No fue posible aceptar la renovación.');
+  }
+
+  async rechazarRenovacion(renovacion) {
+    const resultado = await this.db.renovacionContrato.updateMany({
+      where: { id: renovacion.id, inquilinoId: renovacion.inquilinoId, estado: 'PENDIENTE' },
+      data: { estado: 'RECHAZADA', rechazadaEn: renovacion.rechazadaEn }
+    });
+    if (!resultado.count) throw new ErrorDominio('RENOVACION_NO_PENDIENTE', 'La renovación ya fue decidida.');
+    return this.db.renovacionContrato.findUnique({ where: { id: renovacion.id } });
+  }
+
+  listarRenovaciones(contratoId, usuarioId) {
+    return this.db.renovacionContrato.findMany({
+      where: { contratoId, contrato: { OR: [{ arrendadorId: usuarioId }, { inquilinoId: usuarioId }] } },
+      orderBy: [{ propuestaEn: 'desc' }, { id: 'asc' }]
+    });
+  }
+
+  buscarOcupacionParticipante(contratoId, usuarioId) {
+    return this.db.ocupacionContrato.findFirst({
+      where: { contratoId, contrato: { OR: [{ arrendadorId: usuarioId }, { inquilinoId: usuarioId }] } }
+    });
+  }
+
+  async solicitarEntregaAtomica(contratoId, inquilinoId, ahora) {
+    return this.db.$transaction(async (tx) => {
+      const contrato = await tx.contrato.findFirst({ where: { id: contratoId, inquilinoId, estado: { in: ['ACTIVO', 'FINALIZADO'] } }, include: { ocupacion: true } });
+      if (!contrato?.ocupacion) throw new ErrorDominio('OCUPACION_NO_ENCONTRADA', 'Ocupación no encontrada.');
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${contrato.unidadId}))::text AS bloqueo`;
+      const ocupacion = await tx.ocupacionContrato.findUnique({ where: { contratoId } });
+      if (ocupacion.estado === 'ENTREGA_PENDIENTE') return ocupacion;
+      if (ocupacion.estado === 'ENTREGADA') throw new ErrorDominio('UNIDAD_YA_ENTREGADA', 'La unidad ya fue entregada.');
+      return tx.ocupacionContrato.update({ where: { contratoId }, data: { estado: 'ENTREGA_PENDIENTE', solicitadaEn: ahora, solicitadaPorId: inquilinoId } });
+    });
+  }
+
+  async confirmarEntregaAtomica(contratoId, arrendadorId, ahora) {
+    return this.db.$transaction(async (tx) => {
+      const contrato = await tx.contrato.findFirst({ where: { id: contratoId, arrendadorId, estado: { in: ['ACTIVO', 'FINALIZADO'] } }, include: { ocupacion: true } });
+      if (!contrato?.ocupacion) throw new ErrorDominio('OCUPACION_NO_ENCONTRADA', 'Ocupación no encontrada.');
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${contrato.unidadId}))::text AS bloqueo`;
+      const ocupacion = await tx.ocupacionContrato.findUnique({ where: { contratoId } });
+      if (ocupacion.estado === 'ENTREGADA') return ocupacion;
+      if (ocupacion.estado !== 'ENTREGA_PENDIENTE') throw new ErrorDominio('ENTREGA_NO_SOLICITADA', 'El arrendatario debe solicitar la entrega primero.');
+      return tx.ocupacionContrato.update({ where: { contratoId }, data: { estado: 'ENTREGADA', entregadaEn: ahora, confirmadaPorId: arrendadorId } });
+    });
+  }
+
+  async finalizarConEntrega(contratoId, arrendadorId) {
+    return this.db.$transaction(async (tx) => {
+      const resultado = await tx.contrato.updateMany({ where: { id: contratoId, arrendadorId, estado: 'ACTIVO', ocupacion: { estado: 'ENTREGADA' } }, data: { estado: 'FINALIZADO' } });
+      if (!resultado.count) throw new ErrorDominio('ENTREGA_NO_CONFIRMADA', 'La unidad debe entregarse antes de finalizar el contrato.');
+      return tx.contrato.findUnique({ where: { id: contratoId }, include: incluirContrato });
+    });
+  }
+
+  listarContratosCiclo(usuarioId, relacion) {
+    const where = relacion === 'ARRENDADOR' ? { arrendadorId: usuarioId } : relacion === 'ARRENDATARIO' ? { inquilinoId: usuarioId } : { OR: [{ arrendadorId: usuarioId }, { inquilinoId: usuarioId }] };
+    return this.db.contrato.findMany({
+      where,
+      include: { ocupacion: true, renovaciones: { where: { estado: 'PENDIENTE' }, orderBy: { propuestaEn: 'desc' } } },
+      orderBy: [{ fin: 'asc' }, { id: 'asc' }]
+    });
   }
 }

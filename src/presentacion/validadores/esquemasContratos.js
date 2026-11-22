@@ -60,3 +60,17 @@ export const listarCargosQuery = z.strictObject({
   pagina: pagina.default(1),
   limite: limite.default(20)
 });
+
+export const renovacionIdParams = z.strictObject({ renovacionId: uuid });
+export const proponerRenovacionSchema = z.strictObject({
+  inicio: fecha,
+  fin: fecha,
+  canonMensual: dinero,
+  versionTerminos: z.string().trim().min(1).max(50).optional()
+}).refine((datos) => datos.fin > datos.inicio, { message: 'La fecha final debe ser posterior al inicio.' });
+
+export const situacionesContratoQuery = z.strictObject({
+  relacion: z.enum(['TODOS', 'ARRENDADOR', 'ARRENDATARIO']).default('TODOS'),
+  situacion: z.enum(['VIGENTE', 'PROXIMO_VENCER', 'PLAZO_TERMINADO', 'PENDIENTE_ENTREGA', 'RENOVACION_PENDIENTE']).optional(),
+  dias: z.coerce.number().int().min(1).max(365).default(30)
+});

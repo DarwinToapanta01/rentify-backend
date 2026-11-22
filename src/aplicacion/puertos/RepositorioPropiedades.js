@@ -9,4 +9,5 @@ export class RepositorioPropiedades {
   async buscarUnidadPropia(_unidadId, _arrendadorId) { throw new Error('Pendiente de implementar'); }
   async actualizarUnidadPropia(_unidadId, _arrendadorId, _cambios) { throw new Error('Pendiente de implementar'); }
   async consultarContratosSolapados(_unidadId, _inicio, _fin) { throw new Error('Pendiente de implementar'); }
+  async consultarOcupacionesNoResueltas(_unidadId) { throw new Error('Pendiente de implementar'); }
 }

@@ -1,6 +1,6 @@
-# Rentify Backend v0.7.0
+# Rentify Backend v0.8.0
 
-Backend académico para propiedades, invitaciones, contratos, garantías, cuotas, pagos y liquidaciones, construido con Node.js, Express, PostgreSQL, Prisma, DDD y arquitectura de cebolla.
+Backend académico para propiedades, invitaciones, ciclo contractual, garantías, cuotas, pagos y liquidaciones, construido con Node.js, Express, PostgreSQL, Prisma, DDD y arquitectura de cebolla.
 
 ## Instalación
 
@@ -28,7 +28,15 @@ La API ofrece listados de contratos por relación (`TODOS`, `ARRENDADOR` o `ARRE
 
 Los listados nuevos responden con `items` y metadatos `paginacion`. El límite máximo es 100. `GET /contratos/:id/cuotas` conserva la respuesta histórica sin paginar cuando no se envían filtros, para no romper consumidores anteriores.
 
-El inventario completo y ejemplos están en [docs/API_V070.md](docs/API_V070.md). La especificación OpenAPI 3.1 está en [docs/openapi.yaml](docs/openapi.yaml).
+El inventario base está en [docs/API_V070.md](docs/API_V070.md) y el ciclo contractual en [docs/CICLO_CONTRACTUAL_V080.md](docs/CICLO_CONTRACTUAL_V080.md). La especificación OpenAPI 3.1 está en [docs/openapi.yaml](docs/openapi.yaml).
+
+## Ciclo contractual v0.8.0
+
+La vigencia por fechas, el estado administrativo y la ocupación física son conceptos independientes. El vencimiento no finaliza el contrato ni libera la unidad. Un arrendatario solicita la entrega, el arrendador confirma la recepción efectiva y solo entonces el endpoint histórico de finalización puede cambiar el contrato a `FINALIZADO`.
+
+Las renovaciones conservan el mismo contrato y registran cada propuesta con período, canon, condiciones y decisión. Solo una aceptación del arrendatario extiende el período y actualiza el canon futuro; las cuotas existentes no se modifican. Las comprobaciones de reservas, ocupación y renovaciones concurrentes se ejecutan dentro de transacciones con bloqueos consultivos de PostgreSQL, manteniendo la exclusión GiST para períodos `[inicio, fin)`.
+
+Los contratos migrados reciben una ocupación explícita: los activos quedan `OCUPADA`; los finalizados anteriores quedan `DESCONOCIDA`, sin inventar una fecha de entrega. Consulte la documentación v0.8.0 para rutas, estados y limitaciones.
 
 ## Invitaciones
 

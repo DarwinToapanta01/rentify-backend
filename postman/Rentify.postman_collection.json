@@ -1,6 +1,6 @@
 {
   "info": {
-    "name": "Rentify v0.7.0",
+    "name": "Rentify v0.8.0",
     "description": "API para paneles de arrendador y arrendatario. No contiene tokens reales. Para Auth0 use Authorization Code con PKCE según docs/AUTENTICACION.md.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
@@ -217,6 +217,22 @@
       ]
     },
     {
+      "name": "Ciclo contractual v0.8.0",
+      "description": "Use tokens Auth0 de los participantes reales. Las cabeceras demo están deshabilitadas y solo sirven en desarrollo.",
+      "item": [
+        { "name": "Consultar situaciones", "request": { "method": "GET", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] }, "url": "{{baseUrl}}/api/v1/contratos/situaciones?relacion=ARRENDADOR&dias=30" } },
+        { "name": "Proponer renovación (arrendador)", "request": { "method": "POST", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] }, "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"inicio\": \"2027-01-01\",\n  \"fin\": \"2028-01-01\",\n  \"canonMensual\": \"275.00\",\n  \"versionTerminos\": \"v2\"\n}" }, "url": "{{baseUrl}}/api/v1/contratos/{{contratoId}}/renovaciones" }, "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test(\"Renovación creada\", () => pm.response.to.have.status(201));", "if (pm.response.code === 201) pm.collectionVariables.set(\"renovacionId\", pm.response.json().datos.id);"] } }] },
+        { "name": "NEGATIVO - arrendatario no propone renovación", "request": { "method": "POST", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessTokenArrendatario}}", "type": "string" }] }, "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"inicio\": \"2027-01-01\",\n  \"fin\": \"2028-01-01\",\n  \"canonMensual\": \"275.00\"\n}" }, "url": "{{baseUrl}}/api/v1/contratos/{{contratoId}}/renovaciones" }, "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test(\"Capacidad rechazada\", () => pm.response.to.have.status(403));"] } }] },
+        { "name": "Listar renovaciones", "request": { "method": "GET", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessTokenArrendatario}}", "type": "string" }] }, "url": "{{baseUrl}}/api/v1/contratos/{{contratoId}}/renovaciones" } },
+        { "name": "Aceptar renovación (arrendatario)", "request": { "method": "POST", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessTokenArrendatario}}", "type": "string" }] }, "url": "{{baseUrl}}/api/v1/renovaciones/{{renovacionId}}/aceptar" } },
+        { "name": "Rechazar renovación (alternativa)", "request": { "method": "POST", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessTokenArrendatario}}", "type": "string" }] }, "url": "{{baseUrl}}/api/v1/renovaciones/{{renovacionId}}/rechazar" } },
+        { "name": "Consultar ocupación", "request": { "method": "GET", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessTokenArrendatario}}", "type": "string" }] }, "url": "{{baseUrl}}/api/v1/contratos/{{contratoId}}/ocupacion" } },
+        { "name": "Solicitar entrega (arrendatario)", "request": { "method": "POST", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessTokenArrendatario}}", "type": "string" }] }, "url": "{{baseUrl}}/api/v1/contratos/{{contratoId}}/entrega/solicitar" } },
+        { "name": "Confirmar entrega (arrendador)", "request": { "method": "POST", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] }, "url": "{{baseUrl}}/api/v1/contratos/{{contratoId}}/entrega/confirmar" } },
+        { "name": "NEGATIVO - arrendatario no confirma entrega", "request": { "method": "POST", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessTokenArrendatario}}", "type": "string" }] }, "url": "{{baseUrl}}/api/v1/contratos/{{contratoId}}/entrega/confirmar" }, "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test(\"Capacidad rechazada\", () => pm.response.to.have.status(403));"] } }] }
+      ]
+    },
+    {
       "name": "EVIDENCIAS - CINCO REGLAS DDD",
       "description": "Ejecute npm run db:seed y luego estas solicitudes en orden. Los endpoints usan los casos de uso reales.",
       "item": [
@@ -285,6 +301,14 @@
           "request": { "method": "POST", "header": [{ "key": "x-usuario-demo", "value": "{{usuarioDemo}}" }], "url": "{{baseUrl}}/api/v1/cargos/{{cargoId}}/aprobar" }
         },
         {
+          "name": "Solicitar entrega antes de finalizar",
+          "request": { "method": "POST", "header": [{ "key": "x-usuario-demo", "value": "{{arrendatarioDemo}}" }], "url": "{{baseUrl}}/api/v1/contratos/{{contratoEvidenciaId}}/entrega/solicitar" }
+        },
+        {
+          "name": "Confirmar entrega efectiva",
+          "request": { "method": "POST", "header": [{ "key": "x-usuario-demo", "value": "{{usuarioDemo}}" }], "url": "{{baseUrl}}/api/v1/contratos/{{contratoEvidenciaId}}/entrega/confirmar" }
+        },
+        {
           "name": "Finalizar contrato",
           "request": { "method": "POST", "header": [{ "key": "x-usuario-demo", "value": "{{usuarioDemo}}" }], "url": "{{baseUrl}}/api/v1/contratos/{{contratoEvidenciaId}}/finalizar" }
         },
@@ -318,5 +342,6 @@
     ,{ "key": "cuotaDescuentoId", "value": "" }
     ,{ "key": "cuotaMoraId", "value": "" }
     ,{ "key": "cargoId", "value": "" }
+    ,{ "key": "renovacionId", "value": "" }
   ]
 }

@@ -49,8 +49,9 @@ export class ContratoArrendamiento {
     this.estado = 'ACTIVO';
   }
 
-  finalizar() {
+  finalizar({ entregaConfirmada = false } = {}) {
     if (this.estado !== 'ACTIVO') throw new ErrorDominio('TRANSICION_CONTRATO_INVALIDA', 'Solo puede finalizarse un contrato activo.');
+    if (!entregaConfirmada) throw new ErrorDominio('ENTREGA_NO_CONFIRMADA', 'La unidad debe entregarse antes de finalizar el contrato.');
     this.estado = 'FINALIZADO';
   }
 }

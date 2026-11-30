@@ -1,0 +1,19 @@
+{
+  "name": "@rentify/event-contracts",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Contratos de eventos v1 compartidos por Rentify",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "zod": "^4.1.0"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

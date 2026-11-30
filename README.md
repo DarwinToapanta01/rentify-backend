@@ -2,6 +2,12 @@
 
 Backend académico para propiedades, invitaciones, ciclo contractual, garantías, cuotas, pagos y liquidaciones, construido con Node.js, Express, PostgreSQL, Prisma, DDD y arquitectura de cebolla.
 
+## Workspace e infraestructura local
+
+El repositorio adopta un workspace npm incremental para paquetes compartidos, sin mover el monolito de la raíz. `packages/event-contracts` contiene los contratos v1 de eventos; el monolito no los publica todavía.
+
+RabbitMQ local se levanta con `npm run infra:rabbitmq:up` y se detiene sin borrar su volumen con `npm run infra:rabbitmq:stop`. La consola de desarrollo queda en `http://127.0.0.1:15672`. Consulte `infrastructure/rabbitmq/README.md` para variables y topología.
+
 ## Instalación
 
 1. Instale dependencias con `npm install`.

@@ -1,0 +1,32 @@
+name: rentify-dev
+
+services:
+  rabbitmq:
+    image: rabbitmq:4.4.1-management
+    hostname: rentify-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-rentify}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-rentify_dev_only}
+      RABBITMQ_DEFAULT_VHOST: rentify
+    ports:
+      - "127.0.0.1:${RABBITMQ_AMQP_PORT:-5672}:5672"
+      - "127.0.0.1:${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+      - ./infrastructure/rabbitmq/definitions.json:/etc/rabbitmq/definitions.json:ro
+    healthcheck:
+      test: ["CMD-SHELL", "rabbitmq-diagnostics -q ping && rabbitmqctl import_definitions /etc/rabbitmq/definitions.json"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    restart: unless-stopped
+    networks:
+      - rentify-internal
+
+volumes:
+  rabbitmq-data:
+
+networks:
+  rentify-internal:
+    internal: true

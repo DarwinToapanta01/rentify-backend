@@ -4,6 +4,9 @@
   "private": true,
   "type": "module",
   "description": "Backend de Rentify con DDD y arquitectura de cebolla",
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
     "dev": "node --watch src/servidor.js",
     "start": "node src/servidor.js",
@@ -11,6 +14,10 @@
     "test:unit": "node --test tests/unitarias/*.test.js",
     "test:api": "node --test tests/api/*.test.js",
     "test:integration": "node --test tests/integracion/*.test.js",
+    "test:contracts": "npm test --workspace @rentify/event-contracts",
+    "infra:rabbitmq:validate": "docker compose config --quiet",
+    "infra:rabbitmq:up": "docker compose up -d --wait rabbitmq",
+    "infra:rabbitmq:stop": "docker compose stop rabbitmq",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:seed": "node prisma/seed.js",

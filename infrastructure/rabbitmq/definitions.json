@@ -1,0 +1,62 @@
+{
+  "exchanges": [
+    {
+      "name": "rentify.events",
+      "vhost": "rentify",
+      "type": "topic",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    },
+    {
+      "name": "rentify.events.dlx",
+      "vhost": "rentify",
+      "type": "topic",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    }
+  ],
+  "queues": [
+    {
+      "name": "notifications.email-requested.q",
+      "vhost": "rentify",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-dead-letter-exchange": "rentify.events.dlx",
+        "x-dead-letter-routing-key": "rentify.invitations.email-requested.dead",
+        "x-queue-type": "quorum"
+      }
+    },
+    {
+      "name": "notifications.email-requested.dlq",
+      "vhost": "rentify",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    }
+  ],
+  "bindings": [
+    {
+      "source": "rentify.events",
+      "vhost": "rentify",
+      "destination": "notifications.email-requested.q",
+      "destination_type": "queue",
+      "routing_key": "rentify.invitations.email-requested",
+      "arguments": {}
+    },
+    {
+      "source": "rentify.events.dlx",
+      "vhost": "rentify",
+      "destination": "notifications.email-requested.dlq",
+      "destination_type": "queue",
+      "routing_key": "rentify.invitations.email-requested.dead",
+      "arguments": {}
+    }
+  ]
+}

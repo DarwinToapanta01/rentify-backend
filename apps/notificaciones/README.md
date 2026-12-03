@@ -1,24 +1,26 @@
 # Rentify Notificaciones
 
-Primer microservicio independiente de Rentify. Consume `notifications.email-requested.q`, valida el contrato compartido v1 y registra únicamente metadatos técnicos.
+Microservicio independiente que consume `notifications.email-requested.q`, valida el contrato v1 y mantiene Inbox y estado de entrega en su propia base PostgreSQL.
 
-En esta entrega opera en modo demostración: no descifra el JWE, no usa SMTP, no modifica invitaciones y no publica eventos `email-delivered` ni `email-failed`.
+## Modos de correo
 
-## Ejecución
+- `demo` (predeterminado): valida y registra la Inbox; no descifra JWE, no construye mensajes y no abre conexiones SMTP.
+- `smtp-prepared`: descifra el JWE, construye HTML y texto y persiste `PREPARADO`; nunca llama a SMTP.
+- `smtp-enabled`: requiere además `NOTIFICATIONS_SMTP_REAL_ENABLED=true` y una configuración SMTP completa. No se activa en Compose ni en las pruebas.
 
-Desde la raíz:
+El keyring se recibe como JSON en `NOTIFICATIONS_JWE_KEYRING_JSON`, por ejemplo `{"key-2026":"<clave Base64URL de 32 bytes>"}`. Se aceptan exclusivamente JWE compactos `dir` + `A256GCM`; el `kid` protegido debe coincidir con `keyId`. No se registran ni persisten el token, el JWE o la contraseña SMTP.
+
+## Semántica de entrega
+
+`EntregaCorreo` registra `PREPARADO`, `ENVIANDO`, `ENTREGADO`, `FALLIDO` o `AMBIGUO`. El intento se persiste antes de SMTP. Si SMTP pudo aceptar el mensaje pero el resultado no pudo persistirse, el intento queda `ENVIANDO`; tras el umbral configurado se vuelve `AMBIGUO` y no se reintenta automáticamente.
+
+La garantía es **at-least-once**, no exactly-once. El `messageId` es determinista para ayudar a proveedores que deduplican, pero eso no convierte SMTP en una operación transaccional. Los eventos `email-delivered` y `email-failed` se construyen y validan solo después de persistir el resultado real; esta entrega no los publica.
+
+## Desarrollo
 
 ```sh
 npm test --workspace @rentify/notificaciones
-docker compose up -d --build --wait rabbitmq notificaciones
+docker compose config --quiet
 ```
 
-La API expone solamente `GET http://localhost:3001/health`.
-
-## Inbox persistente
-
-El servicio mantiene su propia base PostgreSQL y registra cada `eventId` antes del procesamiento. Una reclamación identifica al consumidor que trabaja sobre el evento y tiene vencimiento, de modo que otro proceso puede recuperar trabajo abandonado. Los eventos `PROCESADO` se reconocen después de reinicios y no vuelven a ejecutar el caso de uso.
-
-La garantía continúa siendo **at-least-once**: la Inbox evita repetir el procesamiento coordinado, pero no puede ofrecer exactly-once para futuros efectos externos. Antes de incorporar SMTP será necesario coordinar el efecto y su resultado con un diseño idempotente.
-
-La imagen ejecuta las migraciones ubicadas en `prisma/migrations` antes de iniciar Node.js. Su base es independiente y no contiene tablas del monolito.
+La API expone `GET http://localhost:3001/health`. Antes de desplegar una migración sobre una base existente, valídela en una base desechable aislada.

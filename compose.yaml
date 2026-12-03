@@ -59,6 +59,8 @@ services:
       AMQP_QUEUE: notifications.email-requested.q
       AMQP_PREFETCH: ${NOTIFICATIONS_AMQP_PREFETCH:-10}
       AMQP_MAX_RETRIES: ${NOTIFICATIONS_AMQP_MAX_RETRIES:-3}
+      NOTIFICATIONS_EMAIL_MODE: demo
+      NOTIFICATIONS_SMTP_REAL_ENABLED: "false"
     ports:
       - "127.0.0.1:${NOTIFICATIONS_PORT:-3001}:3001"
     depends_on:

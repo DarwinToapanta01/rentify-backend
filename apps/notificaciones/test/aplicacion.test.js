@@ -70,7 +70,7 @@ test('marca fallido cuando falla la finalización posterior a persistir', async 
     marcarFallido: async (_id, _claim, valor) => { codigo = valor; }
   });
   await assert.rejects(crearProcesador(inbox).ejecutar(eventoValido()), ErrorTransitorioEvento);
-  assert.equal(codigo, 'PROCESAMIENTO_DEMOSTRACION_FALLIDO');
+  assert.equal(codigo, 'PROCESAMIENTO_CORREO_FALLIDO');
 });
 
 test('espera una reclamación concurrente y luego reconoce el duplicado', async () => {

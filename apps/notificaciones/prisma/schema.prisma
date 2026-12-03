@@ -14,6 +14,14 @@ enum EstadoEventoInbox {
   FALLIDO
 }
 
+enum EstadoEntregaCorreo {
+  PREPARADO
+  ENVIANDO
+  ENTREGADO
+  FALLIDO
+  AMBIGUO
+}
+
 model EventoInbox {
   eventId          String             @id @db.Uuid
   nombreEvento     String
@@ -29,4 +37,24 @@ model EventoInbox {
 
   @@index([estado, reclamadoHasta])
   @@index([nombreEvento, recibidoEn])
+}
+
+model EntregaCorreo {
+  id                 String               @id @default(uuid()) @db.Uuid
+  requestedEventId   String               @unique @db.Uuid
+  deliveryId         String               @db.Uuid
+  destinatario       String
+  estado             EstadoEntregaCorreo @default(PREPARADO)
+  intentos           Int                  @default(0)
+  retryable          Boolean?
+  creadoEn           DateTime             @default(now())
+  actualizadoEn      DateTime             @updatedAt
+  intentoIniciadoEn  DateTime?
+  intentoId          String?              @db.Uuid
+  entregadoEn        DateTime?
+  providerMessageId  String?              @db.VarChar(128)
+  ultimoError        String?              @db.VarChar(64)
+
+  @@index([estado, actualizadoEn])
+  @@index([deliveryId])
 }

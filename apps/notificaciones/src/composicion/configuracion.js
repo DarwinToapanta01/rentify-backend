@@ -12,6 +12,9 @@ export function cargarConfiguracion(env = process.env) {
     serviceName: env.SERVICE_NAME ?? 'rentify-notificaciones',
     version: '0.1.0',
     port: entero('PORT', env.PORT ?? 3001, { minimo: 0, maximo: 65535 }),
+    inbox: {
+      duracionReclamoMs: entero('INBOX_CLAIM_TIMEOUT_MS', env.INBOX_CLAIM_TIMEOUT_MS ?? 30000, { minimo: 1000, maximo: 300000 })
+    },
     amqp: {
       url: amqpUrl,
       queue: env.AMQP_QUEUE ?? 'notifications.email-requested.q',

@@ -1,0 +1,32 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/infraestructura/persistencia/cliente-generado"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum EstadoEventoInbox {
+  PROCESANDO
+  PROCESADO
+  FALLIDO
+}
+
+model EventoInbox {
+  eventId          String             @id @db.Uuid
+  nombreEvento     String
+  versionEsquema   Int
+  agregadoId       String             @db.Uuid
+  estado           EstadoEventoInbox @default(PROCESANDO)
+  intentos         Int                @default(1)
+  recibidoEn       DateTime           @default(now())
+  procesadoEn      DateTime?
+  reclamadoHasta   DateTime?
+  reclamadoPor     String?
+  ultimoError      String?            @db.VarChar(128)
+
+  @@index([estado, reclamadoHasta])
+  @@index([nombreEvento, recibidoEn])
+}

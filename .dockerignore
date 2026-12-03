@@ -6,6 +6,7 @@
 # Dependencias instaladas
 node_modules
 **/node_modules
+apps/notificaciones/src/infraestructura/persistencia/cliente-generado
 
 # Variables y secretos
 .env

@@ -24,6 +24,24 @@ services:
     networks:
       - rentify-internal
 
+  notificaciones-db:
+    image: postgres:16.11-alpine3.22
+    environment:
+      POSTGRES_DB: ${NOTIFICATIONS_DB_NAME:-rentify_notifications}
+      POSTGRES_USER: ${NOTIFICATIONS_DB_USER:-rentify_notifications}
+      POSTGRES_PASSWORD: ${NOTIFICATIONS_DB_PASSWORD:-rentify_notifications_dev}
+    volumes:
+      - notifications-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+    restart: unless-stopped
+    networks:
+      - rentify-internal
+
   notificaciones:
     build:
       context: .
@@ -31,6 +49,8 @@ services:
     environment:
       NODE_ENV: production
       PORT: 3001
+      DATABASE_URL: ${NOTIFICATIONS_DATABASE_URL:-postgresql://rentify_notifications:rentify_notifications_dev@notificaciones-db:5432/rentify_notifications?schema=public}
+      INBOX_CLAIM_TIMEOUT_MS: ${NOTIFICATIONS_INBOX_CLAIM_TIMEOUT_MS:-30000}
       AMQP_HOST: rabbitmq
       AMQP_PORT: 5672
       AMQP_VHOST: rentify
@@ -43,6 +63,8 @@ services:
       - "127.0.0.1:${NOTIFICATIONS_PORT:-3001}:3001"
     depends_on:
       rabbitmq:
+        condition: service_healthy
+      notificaciones-db:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
@@ -83,6 +105,7 @@ services:
 
 volumes:
   rabbitmq-data:
+  notifications-postgres-data:
 
 networks:
   rentify-internal:

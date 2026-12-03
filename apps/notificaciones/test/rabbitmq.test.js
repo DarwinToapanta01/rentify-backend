@@ -84,3 +84,20 @@ test('cierra canal y conexión durante el apagado ordenado', async () => {
   assert.equal(amqp.estado.canalCerrado, true);
   assert.equal(amqp.estado.conexionCerrada, true);
 });
+
+test('cancela el consumo y espera entregas activas antes de cerrar', async () => {
+  const amqp = crearAmqpFalso();
+  let completar;
+  const pendiente = new Promise((resolve) => { completar = resolve; });
+  const consumidor = crearConsumidor(amqp, { procesar: async () => pendiente });
+  await consumidor.iniciar();
+  amqp.estado.callback(mensaje(eventoValido()));
+  await siguienteTurno();
+  const apagado = consumidor.detener();
+  await siguienteTurno();
+  assert.equal(amqp.estado.cancelado, true);
+  assert.equal(amqp.estado.canalCerrado, false);
+  completar();
+  await apagado;
+  assert.equal(amqp.estado.canalCerrado, true);
+});

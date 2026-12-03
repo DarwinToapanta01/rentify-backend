@@ -23,6 +23,8 @@ export class ConsumidorSolicitudesCorreo {
     this.connection = null;
     this.channel = null;
     this.reconnectTimer = null;
+    this.consumerTag = null;
+    this.enProceso = new Set();
   }
 
   async iniciar() {
@@ -45,12 +47,18 @@ export class ConsumidorSolicitudesCorreo {
       await channel.prefetch(this.prefetch);
       await channel.checkQueue(this.queue);
       connection.on('error', (error) => this.logger.error('Error de conexión AMQP', { message: error.message }));
-      connection.on('close', () => this.#alCerrarConexion());
+      connection.on('close', () => this.#alCerrarConexion(connection));
       channel.on('error', (error) => this.logger.error('Error de canal AMQP', { message: error.message }));
       this.connection = connection;
       this.channel = channel;
       this.intentosConexion = 0;
-      await channel.consume(this.queue, (mensaje) => this.#recibir(mensaje), { noAck: false });
+      const consumo = await channel.consume(this.queue, (mensaje) => {
+        const procesamiento = this.#recibir(mensaje, channel)
+          .catch(() => this.logger.error('Falló el manejo de una entrega AMQP'))
+          .finally(() => this.enProceso.delete(procesamiento));
+        this.enProceso.add(procesamiento);
+      }, { noAck: false });
+      this.consumerTag = consumo.consumerTag;
       this.logger.info('Consumidor AMQP iniciado', { queue: this.queue, prefetch: this.prefetch });
     } catch (error) {
       this.logger.error('No fue posible conectar con RabbitMQ', { message: error.message });
@@ -58,7 +66,7 @@ export class ConsumidorSolicitudesCorreo {
     }
   }
 
-  async #recibir(mensaje) {
+  async #recibir(mensaje, channel) {
     if (!mensaje || this.deteniendo) return;
     try {
       let contenido;
@@ -68,43 +76,54 @@ export class ConsumidorSolicitudesCorreo {
         throw new ErrorPermanenteEvento('El cuerpo del mensaje no es JSON válido', { cause: error });
       }
       await this.procesar(contenido);
-      this.channel.ack(mensaje);
+      channel.ack(mensaje);
     } catch (error) {
       if (error instanceof ErrorPermanenteEvento) {
         this.logger.warn('Evento rechazado permanentemente', { reason: error.message });
-        this.channel.nack(mensaje, false, false);
+        this.#nackSeguro(channel, mensaje, false);
         return;
       }
-      await this.#manejarErrorTransitorio(mensaje, error);
+      await this.#manejarErrorTransitorio(mensaje, error, channel);
     }
   }
 
-  async #manejarErrorTransitorio(mensaje, error) {
+  async #manejarErrorTransitorio(mensaje, error, channel) {
     const intentos = Number(mensaje.properties.headers?.[RETRY_HEADER] ?? 0);
     if (intentos >= this.maxRetries) {
       this.logger.error('Evento agotó sus reintentos y será rechazado', { attempts: intentos, message: error.message });
-      this.channel.nack(mensaje, false, false);
+      this.#nackSeguro(channel, mensaje, false);
       return;
     }
 
     try {
-      this.channel.sendToQueue(this.queue, mensaje.content, {
+      channel.sendToQueue(this.queue, mensaje.content, {
         ...mensaje.properties,
         persistent: true,
         headers: { ...mensaje.properties.headers, [RETRY_HEADER]: intentos + 1 }
       });
-      await this.channel.waitForConfirms();
-      this.channel.ack(mensaje);
+      await channel.waitForConfirms();
+      channel.ack(mensaje);
       this.logger.warn('Evento reprogramado tras un error transitorio', { attempt: intentos + 1 });
     } catch (publicacionError) {
       this.logger.error('Falló la reprogramación del evento', { message: publicacionError.message });
-      this.channel.nack(mensaje, false, true);
+      this.#nackSeguro(channel, mensaje, true);
     }
   }
 
-  #alCerrarConexion() {
+  #nackSeguro(channel, mensaje, requeue) {
+    try {
+      channel.nack(mensaje, false, requeue);
+    } catch {
+      // Un canal cerrado reencola automáticamente cualquier entrega sin ACK.
+      this.logger.warn('No fue posible enviar NACK porque el canal AMQP ya estaba cerrado');
+    }
+  }
+
+  #alCerrarConexion(connection) {
+    if (this.connection !== connection) return;
     this.connection = null;
     this.channel = null;
+    this.consumerTag = null;
     if (!this.deteniendo) this.#programarReconexion();
   }
 
@@ -126,8 +145,12 @@ export class ConsumidorSolicitudesCorreo {
     this.reconnectTimer = null;
     const channel = this.channel;
     const connection = this.connection;
+    const consumerTag = this.consumerTag;
     this.channel = null;
     this.connection = null;
+    this.consumerTag = null;
+    if (channel && consumerTag) await channel.cancel(consumerTag).catch(() => {});
+    await Promise.allSettled([...this.enProceso]);
     if (channel) await channel.close().catch(() => {});
     if (connection) await connection.close().catch(() => {});
   }

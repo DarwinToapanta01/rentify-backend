@@ -1,10 +1,17 @@
+import { randomUUID } from 'node:crypto';
 import { invitationEmailRequestedV1Schema } from '@rentify/event-contracts';
 import { ErrorPermanenteEvento, ErrorTransitorioEvento } from '../../dominio/errores/ErroresProcesamiento.js';
 
 export class ProcesarSolicitudCorreo {
-  constructor({ registroProcesados, logger = console }) {
-    this.registroProcesados = registroProcesados;
-    this.logger = logger;
+  constructor({
+    inbox,
+    duracionReclamoMs,
+    logger = console,
+    reloj = () => new Date(),
+    generarId = randomUUID,
+    esperar = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+  }) {
+    Object.assign(this, { inbox, duracionReclamoMs, logger, reloj, generarId, esperar });
   }
 
   async ejecutar(contenido) {
@@ -14,18 +21,44 @@ export class ProcesarSolicitudCorreo {
     }
 
     const evento = resultado.data;
-    if (this.registroProcesados.contiene(evento.deliveryId)) {
-      this.logger.info('Evento duplicado omitido', this.#metadatos(evento));
-      return { estado: 'duplicado', deliveryId: evento.deliveryId };
-    }
+    const reclamacionId = this.generarId();
+    let reclamacion;
+    do {
+      const ahora = this.reloj();
+      try {
+        reclamacion = await this.inbox.reclamar(evento, {
+          reclamacionId,
+          ahora,
+          reclamadoHasta: new Date(ahora.getTime() + this.duracionReclamoMs)
+        });
+      } catch (error) {
+        throw new ErrorTransitorioEvento('No fue posible persistir o reclamar el evento', { cause: error });
+      }
+
+      if (reclamacion.estado === 'duplicado') {
+        this.logger.info('Evento ya procesado omitido', this.#metadatos(evento));
+        return { estado: 'duplicado', deliveryId: evento.deliveryId };
+      }
+      if (reclamacion.estado === 'ocupado') {
+        const demora = Math.max(10, Math.min(
+          this.duracionReclamoMs,
+          reclamacion.reclamadoHasta.getTime() - this.reloj().getTime() + 1
+        ));
+        await this.esperar(demora);
+      }
+    } while (reclamacion.estado === 'ocupado');
 
     try {
       // Modo demostración: no descifra credenciales, no usa SMTP y no publica resultados.
       this.logger.info('Solicitud de correo validada en modo demostración', this.#metadatos(evento));
-      this.registroProcesados.agregar(evento.deliveryId);
+      await this.inbox.marcarProcesado(evento.eventId, reclamacionId, this.reloj());
       return { estado: 'procesado', deliveryId: evento.deliveryId };
     } catch (error) {
-      if (error instanceof ErrorPermanenteEvento) throw error;
+      try {
+        await this.inbox.marcarFallido(evento.eventId, reclamacionId, 'PROCESAMIENTO_DEMOSTRACION_FALLIDO');
+      } catch {
+        // Una entrega posterior reconciliará si la confirmación de base de datos fue ambigua.
+      }
       throw new ErrorTransitorioEvento('No fue posible completar el procesamiento de demostración', { cause: error });
     }
   }

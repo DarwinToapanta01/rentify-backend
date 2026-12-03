@@ -33,12 +33,13 @@ export const loggerSilencioso = {
 };
 
 export function crearAmqpFalso() {
-  const estado = { callback: null, ack: [], nack: [], enviados: [], canalCerrado: false, conexionCerrada: false };
+  const estado = { callback: null, ack: [], nack: [], enviados: [], cancelado: false, canalCerrado: false, conexionCerrada: false };
   const channel = {
     async prefetch() {},
     async checkQueue() {},
     on() {},
-    async consume(_queue, callback) { estado.callback = callback; },
+    async consume(_queue, callback) { estado.callback = callback; return { consumerTag: 'consumer-test' }; },
+    async cancel() { estado.cancelado = true; },
     ack(message) { estado.ack.push(message); },
     nack(message, allUpTo, requeue) { estado.nack.push({ message, allUpTo, requeue }); },
     sendToQueue(queue, content, properties) { estado.enviados.push({ queue, content, properties }); return true; },

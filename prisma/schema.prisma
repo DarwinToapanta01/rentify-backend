@@ -88,6 +88,13 @@ enum EstadoOcupacion {
   ENTREGADA
 }
 
+enum EstadoEventoOutbox {
+  PENDIENTE
+  RECLAMADO
+  PUBLICADO
+  FALLIDO
+}
+
 model Usuario {
   id                  String       @id @default(uuid()) @db.Uuid
   identidadExterna    String?      @unique
@@ -340,4 +347,25 @@ model Auditoria {
   entidadId String
   detalle   Json?
   creadoEn  DateTime @default(now())
+}
+
+model EventoOutbox {
+  id                    String              @id @db.Uuid
+  nombreEvento          String
+  versionEsquema        Int
+  agregadoId            String              @db.Uuid
+  versionAgregado       Int?
+  correlationId         String              @db.Uuid
+  payload               Json
+  estado                EstadoEventoOutbox  @default(PENDIENTE)
+  intentos              Int                 @default(0)
+  creadoEn              DateTime            @default(now())
+  proximaPublicacionEn  DateTime            @default(now())
+  reclamadoEn           DateTime?
+  reclamadoPor          String?
+  publicadoEn           DateTime?
+  ultimoError           String?             @db.VarChar(128)
+
+  @@index([estado, proximaPublicacionEn, creadoEn])
+  @@index([estado, reclamadoEn])
 }

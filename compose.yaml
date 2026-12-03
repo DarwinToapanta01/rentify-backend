@@ -55,6 +55,32 @@ services:
     networks:
       - rentify-internal
 
+  outbox-publicador:
+    profiles: ["outbox"]
+    build:
+      context: .
+      dockerfile: infrastructure/outbox/Dockerfile
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: ${OUTBOX_DATABASE_URL:-}
+      AMQP_HOST: rabbitmq
+      AMQP_PORT: 5672
+      AMQP_VHOST: rentify
+      AMQP_USER: ${RABBITMQ_USER:-rentify}
+      AMQP_PASSWORD: ${RABBITMQ_PASSWORD:-rentify_dev_only}
+      OUTBOX_EXCHANGE: rentify.events
+      OUTBOX_BATCH_SIZE: ${OUTBOX_BATCH_SIZE:-25}
+      OUTBOX_POLL_INTERVAL_MS: ${OUTBOX_POLL_INTERVAL_MS:-1000}
+      OUTBOX_CLAIM_TIMEOUT_SECONDS: ${OUTBOX_CLAIM_TIMEOUT_SECONDS:-60}
+      OUTBOX_MAX_ATTEMPTS: ${OUTBOX_MAX_ATTEMPTS:-20}
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+    init: true
+    networks:
+      - rentify-internal
+
 volumes:
   rabbitmq-data:
 

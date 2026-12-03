@@ -43,4 +43,11 @@ Thumbs.db
 
 /uploads/
 tests/
+!tests/
+tests/*
+!tests/outbox/
+!tests/outbox/**
+!tests/integracion/
+tests/integracion/*
+!tests/integracion/outboxPrisma.test.js
 docs/

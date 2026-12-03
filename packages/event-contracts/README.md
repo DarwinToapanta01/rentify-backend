@@ -10,4 +10,4 @@ Contratos ejecutables v1 para los eventos de integración de Rentify. El paquete
 
 Todos los objetos son estrictos: se rechazan propiedades desconocidas. La solicitud de correo solo admite una credencial cifrada como JWE compacto y una referencia pública `keyId`; nunca admite un token en texto plano ni contiene claves criptográficas.
 
-El paquete únicamente define y valida contratos. En esta entrega el monolito no lo importa ni publica eventos.
+El paquete define y valida contratos en productores y consumidores. El monolito puede registrar `email-requested` en Outbox cuando el modo sombra está habilitado; Notificaciones continúa procesándolo sin descifrar el JWE ni enviar SMTP.

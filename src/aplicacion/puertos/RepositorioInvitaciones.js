@@ -1,5 +1,8 @@
 export class RepositorioInvitaciones {
-  async crearReservando(_invitacion, _ahora) { throw new Error('Pendiente de implementar'); }
+  async crearReservando(_invitacion, _ahora, { despuesDeCrear } = {}) {
+    void despuesDeCrear;
+    throw new Error('Pendiente de implementar');
+  }
   async buscarPorHashToken(_hashToken) { throw new Error('Pendiente de implementar'); }
   async buscarPropia(_id, _arrendadorId) { throw new Error('Pendiente de implementar'); }
   async listarPorArrendador(_arrendadorId) { throw new Error('Pendiente de implementar'); }

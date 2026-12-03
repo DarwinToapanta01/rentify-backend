@@ -13,3 +13,17 @@ docker compose --profile outbox up -d --build outbox-publicador
 ```
 
 La Entrega 3A no conecta este registro con invitaciones reales y no reemplaza SMTP.
+
+## Modo sombra de invitaciones
+
+La integración permanece desactivada salvo que se configure explícitamente:
+
+```text
+INVITATIONS_OUTBOX_SHADOW_ENABLED=true
+INVITATIONS_JWE_KEY_ID=notifications-invitations-2026-01
+INVITATIONS_JWE_KEY_BASE64URL=<32 bytes aleatorios en Base64URL sin padding>
+```
+
+La clave puede generarse localmente con `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`. El valor es secreto y no debe guardarse en Git ni aparecer en logs. `INVITATIONS_JWE_KEY_ID` no es secreto: identifica la clave usada y debe cambiar al rotarla. Durante una rotación, Notificaciones deberá conservar temporalmente la clave anterior para eventos pendientes, aunque en esta entrega todavía no descifra el JWE.
+
+Con la flag apagada —su valor por defecto— no se exige configuración JWE y el flujo continúa usando solo SMTP. Con la flag encendida, invitación y Outbox se confirman en la misma transacción, pero SMTP sigue siendo el único envío real; el evento se procesa en modo demostración.

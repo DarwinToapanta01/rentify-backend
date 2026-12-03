@@ -26,7 +26,7 @@ export class RepositorioInvitacionesPrisma extends RepositorioInvitaciones {
     this.db = prisma;
   }
 
-  async crearReservando(invitacion, ahora) {
+  async crearReservando(invitacion, ahora, { despuesDeCrear } = {}) {
     for (let intento = 0; intento < 3; intento += 1) {
       try {
         const datos = await this.db.$transaction(async (tx) => {
@@ -49,7 +49,7 @@ export class RepositorioInvitacionesPrisma extends RepositorioInvitaciones {
           const pendiente = await tx.invitacion.findFirst({ where: { unidadId: invitacion.unidadId, estado: 'PENDIENTE' }, select: { id: true } });
           if (pendiente) throw new ErrorDominio('INVITACION_DUPLICADA', 'La unidad ya tiene una invitación pendiente.');
 
-          return tx.invitacion.create({
+          const creada = await tx.invitacion.create({
             data: {
               unidadId: invitacion.unidadId,
               arrendadorId: invitacion.arrendadorId,
@@ -63,6 +63,8 @@ export class RepositorioInvitacionesPrisma extends RepositorioInvitaciones {
             },
             include: incluir
           });
+          if (despuesDeCrear) await despuesDeCrear(mapear(creada), tx);
+          return creada;
         }, { isolationLevel: 'Serializable' });
         return mapear(datos);
       } catch (error) {

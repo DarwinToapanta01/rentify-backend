@@ -2,10 +2,11 @@ import { InvitacionArrendamiento } from '../../dominio/entidades/InvitacionArren
 import { enviarYRegistrar } from './auxiliaresInvitaciones.js';
 
 export class CrearInvitacion {
-  constructor({ repositorio, generadorTokens, servicioCorreo, reloj = () => new Date() }) {
+  constructor({ repositorio, generadorTokens, servicioCorreo, integracionOutbox = null, reloj = () => new Date() }) {
     this.repositorio = repositorio;
     this.generadorTokens = generadorTokens;
     this.servicioCorreo = servicioCorreo;
+    this.integracionOutbox = integracionOutbox;
     this.reloj = reloj;
   }
 
@@ -13,7 +14,16 @@ export class CrearInvitacion {
     const ahora = this.reloj();
     const { token, hash } = this.generadorTokens.generar();
     const invitacion = InvitacionArrendamiento.crear({ ...datos, arrendadorId, hashToken: hash }, ahora);
-    const persistida = await this.repositorio.crearReservando(invitacion, ahora);
+    const persistida = await this.repositorio.crearReservando(invitacion, ahora, {
+      despuesDeCrear: this.integracionOutbox
+        ? (creada, cliente) => this.integracionOutbox.registrarSolicitudCorreo({
+          invitacion: creada,
+          token,
+          ahora,
+          cliente
+        })
+        : undefined
+    });
     return enviarYRegistrar({ invitacion: persistida, token, repositorio: this.repositorio, servicioCorreo: this.servicioCorreo, ahora });
   }
 }

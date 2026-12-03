@@ -15,6 +15,7 @@ import { RegistrarUsuarioAutenticado } from '../aplicacion/casos-uso/RegistrarUs
 import { GeneradorTokensInvitacionSeguro } from '../infraestructura/autenticacion/GeneradorTokensInvitacionSeguro.js';
 import { VerificadorTokenAuth0 } from '../infraestructura/autenticacion/VerificadorTokenAuth0.js';
 import { crearServicioCorreoInvitaciones } from '../infraestructura/correo/crearServicioCorreoInvitaciones.js';
+import { crearIntegracionOutboxInvitaciones } from './crearIntegracionOutboxInvitaciones.js';
 import { obtenerPrisma } from '../infraestructura/persistencia/clientePrisma.js';
 import { RepositorioContratosPrisma } from '../infraestructura/repositorios/RepositorioContratosPrisma.js';
 import { RepositorioConsultasPanelesPrisma } from '../infraestructura/repositorios/RepositorioConsultasPanelesPrisma.js';
@@ -39,6 +40,7 @@ export function crearDependencias({
   const repositorioInvitaciones = new RepositorioInvitacionesPrisma(prisma);
   const repositorioContratos = new RepositorioContratosPrisma(prisma);
   const repositorioConsultasPaneles = new RepositorioConsultasPanelesPrisma(prisma);
+  const integracionOutbox = crearIntegracionOutboxInvitaciones({ prisma });
 
   const casosContratos = {
     consultas: new ConsultarPaneles(repositorioConsultasPaneles),
@@ -55,6 +57,7 @@ export function crearDependencias({
     repositorio: repositorioInvitaciones,
     generadorTokens,
     servicioCorreo,
+    integracionOutbox,
     reloj
   };
   const casosInvitaciones = {

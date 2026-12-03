@@ -50,6 +50,8 @@ tests/*
 !tests/integracion/
 tests/integracion/*
 !tests/integracion/outboxPrisma.test.js
+!tests/integracion/invitacionesOutboxPrisma.test.js
+!tests/integracion/flujoSombraE2E.test.js
 docs/
 
 # Clientes Prisma generados localmente

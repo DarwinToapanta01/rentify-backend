@@ -5,7 +5,8 @@
   "type": "module",
   "description": "Backend de Rentify con DDD y arquitectura de cebolla",
   "workspaces": [
-    "packages/*"
+    "packages/*",
+    "apps/*"
   ],
   "scripts": {
     "dev": "node --watch src/servidor.js",
@@ -15,6 +16,7 @@
     "test:api": "node --test tests/api/*.test.js",
     "test:integration": "node --test tests/integracion/*.test.js",
     "test:contracts": "npm test --workspace @rentify/event-contracts",
+    "test:notificaciones": "npm test --workspace @rentify/notificaciones",
     "infra:rabbitmq:validate": "docker compose config --quiet",
     "infra:rabbitmq:up": "docker compose up -d --wait rabbitmq",
     "infra:rabbitmq:stop": "docker compose stop rabbitmq",

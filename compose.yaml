@@ -24,6 +24,37 @@ services:
     networks:
       - rentify-internal
 
+  notificaciones:
+    build:
+      context: .
+      dockerfile: apps/notificaciones/Dockerfile
+    environment:
+      NODE_ENV: production
+      PORT: 3001
+      AMQP_HOST: rabbitmq
+      AMQP_PORT: 5672
+      AMQP_VHOST: rentify
+      AMQP_USER: ${RABBITMQ_USER:-rentify}
+      AMQP_PASSWORD: ${RABBITMQ_PASSWORD:-rentify_dev_only}
+      AMQP_QUEUE: notifications.email-requested.q
+      AMQP_PREFETCH: ${NOTIFICATIONS_AMQP_PREFETCH:-10}
+      AMQP_MAX_RETRIES: ${NOTIFICATIONS_AMQP_MAX_RETRIES:-3}
+    ports:
+      - "127.0.0.1:${NOTIFICATIONS_PORT:-3001}:3001"
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+    restart: unless-stopped
+    init: true
+    networks:
+      - rentify-internal
+
 volumes:
   rabbitmq-data:
 

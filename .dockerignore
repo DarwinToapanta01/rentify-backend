@@ -1,0 +1,43 @@
+
+# Git
+.git
+.gitignore
+
+# Dependencias instaladas
+node_modules
+**/node_modules
+
+# Variables y secretos
+.env
+.env.*
+!.env.example
+!.env.sample
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Archivos temporales
+*.log
+logs
+tmp
+temp
+.cache
+
+# Cobertura y resultados
+coverage
+.nyc_output
+test-results
+
+# Herramientas locales
+.vscode
+.idea
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
+
+# Archivos de respaldo
+*.bak
+*.backup
+*.tmp

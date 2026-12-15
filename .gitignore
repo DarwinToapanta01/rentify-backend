@@ -52,7 +52,9 @@ tests/integracion/*
 !tests/integracion/outboxPrisma.test.js
 !tests/integracion/invitacionesOutboxPrisma.test.js
 !tests/integracion/flujoSombraE2E.test.js
-docs/
+docs/*
+!docs/UNIDAD_2_ARQUITECTURA.md
 
 # Clientes Prisma generados localmente
 apps/notificaciones/src/infraestructura/persistencia/cliente-generado/
+apps/propiedades/src/infraestructura/persistencia/cliente-generado/

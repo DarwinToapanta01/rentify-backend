@@ -1,5 +1,14 @@
 # Rentify Backend v0.8.0
 
+## Migración a microservicios - Unidad 2
+
+El monolito continúa operativo mientras se extraen capacidades mediante un patrón strangler. Actualmente funcionan dos microservicios de negocio independientes:
+
+- `apps/notificaciones`: Inbox, correo preparado y Outbox de resultados; SMTP real apagado.
+- `apps/propiedades`: inventario de propiedades y unidades con PostgreSQL propio y autorización por propietario.
+
+El objetivo de cinco microservicios, API Gateway, diversidad con FastAPI y frontend Next.js integrado sigue en construcción. La auditoría y el siguiente bloque están en [docs/UNIDAD_2_ARQUITECTURA.md](docs/UNIDAD_2_ARQUITECTURA.md).
+
 Backend académico para propiedades, invitaciones, ciclo contractual, garantías, cuotas, pagos y liquidaciones, construido con Node.js, Express, PostgreSQL, Prisma, DDD y arquitectura de cebolla.
 
 ## Workspace e infraestructura local

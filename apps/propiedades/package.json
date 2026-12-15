@@ -1,0 +1,22 @@
+{
+  "name": "@rentify/propiedades",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Microservicio de inventario de propiedades de Rentify",
+  "scripts": {
+    "start": "node src/index.js",
+    "prisma:generate": "prisma generate --schema prisma/schema.prisma",
+    "pretest": "npm run prisma:generate",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@prisma/client": "6.19.3",
+    "@rentify/service-auth": "1.0.0",
+    "express": "5.1.0",
+    "helmet": "8.1.0",
+    "prisma": "6.19.3",
+    "zod": "4.1.0"
+  },
+  "engines": { "node": ">=22" }
+}

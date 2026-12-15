@@ -1,0 +1,55 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/infraestructura/persistencia/cliente-generado"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum TipoPropiedad {
+  EDIFICIO
+  CASA
+  COMPLEJO_COMERCIAL
+  OTRO
+}
+
+enum TipoUnidad {
+  HABITACION
+  DEPARTAMENTO
+  OFICINA
+  LOCAL
+  CASA_COMPLETA
+}
+
+model Propiedad {
+  id            String              @id @default(uuid()) @db.Uuid
+  propietarioId String              @db.Uuid
+  nombre        String              @db.VarChar(120)
+  tipo          TipoPropiedad
+  direccion     String              @db.VarChar(250)
+  descripcion   String?
+  creadoEn      DateTime            @default(now())
+  actualizadoEn DateTime            @updatedAt
+  unidades      UnidadArrendable[]
+
+  @@index([propietarioId, creadoEn])
+}
+
+model UnidadArrendable {
+  id            String       @id @default(uuid()) @db.Uuid
+  propiedadId   String       @db.Uuid
+  propiedad     Propiedad    @relation(fields: [propiedadId], references: [id], onDelete: Restrict)
+  codigo        String       @db.VarChar(20)
+  tipo          TipoUnidad
+  piso          String?      @db.VarChar(30)
+  descripcion   String?
+  canonBase     Decimal      @db.Decimal(12, 2)
+  habilitada    Boolean      @default(true)
+  creadoEn      DateTime     @default(now())
+  actualizadoEn DateTime     @updatedAt
+
+  @@unique([propiedadId, codigo])
+  @@index([propiedadId, habilitada])
+}

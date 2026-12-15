@@ -42,6 +42,50 @@ services:
     networks:
       - rentify-internal
 
+  propiedades-db:
+    image: postgres:16.11-alpine3.22
+    environment:
+      POSTGRES_DB: ${PROPERTIES_DB_NAME:-rentify_properties}
+      POSTGRES_USER: ${PROPERTIES_DB_USER:-rentify_properties}
+      POSTGRES_PASSWORD: ${PROPERTIES_DB_PASSWORD:-rentify_properties_dev}
+    volumes:
+      - properties-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+    restart: unless-stopped
+    networks:
+      - rentify-internal
+
+  propiedades:
+    build:
+      context: .
+      dockerfile: apps/propiedades/Dockerfile
+    environment:
+      NODE_ENV: production
+      PORT: 3002
+      DATABASE_URL: ${PROPERTIES_DATABASE_URL:-postgresql://rentify_properties:rentify_properties_dev@propiedades-db:5432/rentify_properties?schema=public}
+      INTERNAL_IDENTITY_SECRET: ${INTERNAL_IDENTITY_SECRET:-rentify_internal_dev_only_change_before_production}
+      INTERNAL_IDENTITY_MAX_AGE_MS: ${INTERNAL_IDENTITY_MAX_AGE_MS:-60000}
+    ports:
+      - "127.0.0.1:${PROPERTIES_PORT:-3002}:3002"
+    depends_on:
+      propiedades-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3002/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+    restart: unless-stopped
+    init: true
+    networks:
+      - rentify-internal
+
   notificaciones:
     build:
       context: .
@@ -140,6 +184,7 @@ services:
 volumes:
   rabbitmq-data:
   notifications-postgres-data:
+  properties-postgres-data:
 
 networks:
   rentify-internal:

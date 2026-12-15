@@ -78,6 +78,70 @@ docker compose exec -T api-gateway node -e "fetch('http://propiedades:3002/healt
 
 El token debe contener `ARRENDADOR` o `ARRENDATARIO` en `https://rentify.app/capabilities`, `https://rentify.app/roles` o `permissions`. No se incluye un bypass JWT de desarrollo.
 
+## Bloque 3 implementado: Arrendamientos y Finanzas
+
+- `apps/arrendamientos`: invitaciones por UUID, contratos, aceptación, activación, finalización, renovaciones y entrega. PostgreSQL aplica RN-04 con exclusión GiST por unidad/período.
+- `apps/finanzas`: cuotas, pagos, mora, descuento, garantías, cargos y liquidación. RN-03 también está protegida por trigger PostgreSQL y RN-05 se ejecuta en una transacción idempotente.
+- Finanzas sincroniza una proyección local consultando la API firmada de Arrendamientos. Arrendamientos valida unidades mediante Propiedades y garantías mediante Finanzas. Ningún servicio lee tablas de otro.
+- Gateway enruta contratos/invitaciones/renovaciones a Arrendamientos y las subrutas financieras, cuotas, pagos, cargos y garantías a Finanzas. No existe fallback al monolito.
+- Compose contiene cinco bases autónomas: Usuarios, Propiedades, Arrendamientos, Finanzas y Notificaciones.
+
+Limitaciones explícitas: la invitación por token/correo del monolito no fue migrada; el nuevo flujo usa el UUID de un arrendatario existente y no envía correo. Los paneles agregados y la disponibilidad desde Propiedades requieren proyecciones/eventos posteriores. El frontend debe cambiar la aceptación de invitación al endpoint identificado por UUID.
+
+### Endpoints de Arrendamientos
+
+| Método y ruta | Responsabilidad |
+|---|---|
+| `POST /api/v1/invitaciones` | Invitar un `inquilinoId` a una unidad propia |
+| `GET /api/v1/invitaciones` y `/invitaciones/mias` | Consultar invitaciones propias |
+| `POST /api/v1/invitaciones/:id/aceptar`, `/rechazar`, `/cancelar` | Decidir invitación |
+| `POST /api/v1/contratos` | Crear contrato desde invitación aceptada |
+| `GET /api/v1/contratos` y `/contratos/:id` | Consultar contratos por participación |
+| `POST /api/v1/contratos/:id/aceptar-condiciones`, `/activar`, `/finalizar` | Ciclo contractual |
+| `GET/POST /api/v1/contratos/:id/renovaciones` | Consultar o proponer renovación |
+| `POST /api/v1/renovaciones/:id/aceptar` o `/rechazar` | Decidir renovación |
+| `GET /api/v1/contratos/:id/ocupacion` | Consultar ocupación |
+| `POST /api/v1/contratos/:id/entrega/solicitar` o `/confirmar` | Entrega de unidad |
+
+### Endpoints de Finanzas
+
+| Método y ruta | Responsabilidad |
+|---|---|
+| `GET/POST /api/v1/contratos/:id/cuotas` | Consultar o generar cuota |
+| `PATCH /api/v1/cuotas/:id` | Modificar una cuota no pagada |
+| `GET /api/v1/cuotas/:id/mora` | Calcular mora simple |
+| `POST /api/v1/cuotas/:id/pagos` | Presentar pago |
+| `GET /api/v1/contratos/:id/pagos` | Consultar pagos |
+| `POST /api/v1/pagos/:id/aprobar` o `/rechazar` | Revisar pago |
+| `GET/POST /api/v1/contratos/:id/garantia` | Consultar o registrar garantía |
+| `POST /api/v1/contratos/:id/garantia/confirmar` | Confirmar garantía suficiente |
+| `GET/POST /api/v1/contratos/:id/cargos` | Consultar o registrar cargos |
+| `POST /api/v1/cargos/:id/aprobar` | Aprobar cargo |
+| `POST /api/v1/contratos/:id/liquidacion-garantia` | Liquidación idempotente |
+
+### Comandos de demostración
+
+```powershell
+docker compose up -d --wait
+docker compose ps
+npm run test:arrendamientos
+npm run test:finanzas
+npm run test:gateway
+
+# Requiere un access token de prueba del tenant configurado.
+$token = '<ACCESS_TOKEN_DE_PRUEBA>'
+$headers = @{ Authorization = "Bearer $token" }
+Invoke-RestMethod http://127.0.0.1:3000/api/v1/contratos -Headers $headers
+
+# Demostración de aislamiento, sin eliminar contenedores ni volúmenes.
+docker compose stop arrendamientos
+docker compose start arrendamientos
+docker compose stop finanzas
+docker compose start finanzas
+```
+
+Tecnologías: Usuarios usa Python/FastAPI/SQLAlchemy/Alembic; los demás servicios usan Node.js/Express; Propiedades, Arrendamientos, Finanzas y Notificaciones tienen PostgreSQL autónomo mediante sus adaptadores/migraciones; Notificaciones además usa RabbitMQ con Inbox/Outbox.
+
 ## Siguiente bloque
 
-Extraer Arrendamientos, incluida la proyección o API necesaria para calcular disponibilidad sin consultar tablas de Propiedades ni del monolito.
+Construir el frontend Next.js y completar las proyecciones de disponibilidad/paneles necesarias para eliminar las últimas lecturas funcionales del monolito.

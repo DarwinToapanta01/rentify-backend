@@ -18,9 +18,13 @@ export function crearApp({ verificador, fetchImpl = fetch, config }) {
     try {
       const capacidades = capacidadesDesdeClaims(claims, config.claimsNamespace);
       if (!capacidades.length) return res.status(403).json({ exito: false, codigo: 'CAPACIDADES_INSUFICIENTES', mensaje: 'La identidad no contiene capacidades reconocidas.' });
-      const prefijo = req.path.startsWith('/usuarios') ? '/usuarios' : req.path.startsWith('/propiedades') || req.path.startsWith('/unidades') ? '/propiedades' : null;
+      const esFinanzas = /^\/(cuotas|pagos|garantias|cargos)(\/|$)/.test(req.path) || /^\/contratos\/[^/]+\/(cuotas|pagos|garantia|cargos|liquidacion-garantia)(\/|$)/.test(req.path);
+      const prefijo = req.path.startsWith('/usuarios') ? '/usuarios'
+        : req.path.startsWith('/propiedades') || req.path.startsWith('/unidades') ? '/propiedades'
+        : esFinanzas ? '/finanzas'
+        : req.path.startsWith('/contratos') || req.path.startsWith('/invitaciones') || req.path.startsWith('/renovaciones') ? '/arrendamientos' : null;
       if (!prefijo) return res.status(404).json({ exito: false, codigo: 'RUTA_NO_ENCONTRADA', mensaje: 'Ruta no encontrada.' });
-      const base = prefijo === '/usuarios' ? config.usuariosUrl : config.propiedadesUrl;
+      const base = prefijo === '/usuarios' ? config.usuariosUrl : prefijo === '/propiedades' ? config.propiedadesUrl : prefijo === '/arrendamientos' ? config.arrendamientosUrl : config.finanzasUrl;
       const path = req.originalUrl;
       const headers = { ...crearCabecerasContexto({ secret: config.internalSecret, method: req.method, path, userId: uuidIdentidad(claims.sub, config.identityNamespace), capabilities: capacidades, externalSubject: claims.sub, nonce: randomUUID() }), accept: 'application/json' };
       if (req.get('content-type')) headers['content-type'] = req.get('content-type');

@@ -114,6 +114,8 @@ services:
       IDENTITY_UUID_NAMESPACE: ${IDENTITY_UUID_NAMESPACE:-2dcad73d-958b-4f73-b6ee-fd30184684f0}
       USERS_SERVICE_URL: http://usuarios:8000
       PROPERTIES_SERVICE_URL: http://propiedades:3002
+      LEASES_SERVICE_URL: http://arrendamientos:3003
+      FINANCE_SERVICE_URL: http://finanzas:3004
       GATEWAY_TIMEOUT_MS: ${GATEWAY_TIMEOUT_MS:-3000}
     ports:
       - "127.0.0.1:${GATEWAY_PORT:-3000}:3000"
@@ -121,6 +123,10 @@ services:
       usuarios:
         condition: service_healthy
       propiedades:
+        condition: service_healthy
+      arrendamientos:
+        condition: service_healthy
+      finanzas:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
@@ -156,6 +162,92 @@ services:
     init: true
     networks:
       - rentify-internal
+
+  arrendamientos-db:
+    image: postgres:16.11-alpine3.22
+    environment:
+      POSTGRES_DB: ${LEASES_DB_NAME:-rentify_leases}
+      POSTGRES_USER: ${LEASES_DB_USER:-rentify_leases}
+      POSTGRES_PASSWORD: ${LEASES_DB_PASSWORD:-rentify_leases_dev}
+    volumes:
+      - leases-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+    restart: unless-stopped
+    networks: [rentify-internal]
+
+  arrendamientos:
+    build:
+      context: .
+      dockerfile: apps/arrendamientos/Dockerfile
+    environment:
+      NODE_ENV: production
+      PORT: 3003
+      DATABASE_URL: ${LEASES_DATABASE_URL:-postgresql://rentify_leases:rentify_leases_dev@arrendamientos-db:5432/rentify_leases?schema=public}
+      INTERNAL_IDENTITY_SECRET: ${INTERNAL_IDENTITY_SECRET:-rentify_internal_dev_only_change_before_production}
+      PROPERTIES_SERVICE_URL: http://propiedades:3002
+      FINANCE_SERVICE_URL: http://finanzas:3004
+    depends_on:
+      arrendamientos-db:
+        condition: service_healthy
+      propiedades:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3003/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+    restart: unless-stopped
+    init: true
+    networks: [rentify-internal]
+
+  finanzas-db:
+    image: postgres:16.11-alpine3.22
+    environment:
+      POSTGRES_DB: ${FINANCE_DB_NAME:-rentify_finance}
+      POSTGRES_USER: ${FINANCE_DB_USER:-rentify_finance}
+      POSTGRES_PASSWORD: ${FINANCE_DB_PASSWORD:-rentify_finance_dev}
+    volumes:
+      - finance-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+    restart: unless-stopped
+    networks: [rentify-internal]
+
+  finanzas:
+    build:
+      context: .
+      dockerfile: apps/finanzas/Dockerfile
+    environment:
+      NODE_ENV: production
+      PORT: 3004
+      DATABASE_URL: ${FINANCE_DATABASE_URL:-postgresql://rentify_finance:rentify_finance_dev@finanzas-db:5432/rentify_finance?schema=public}
+      INTERNAL_IDENTITY_SECRET: ${INTERNAL_IDENTITY_SECRET:-rentify_internal_dev_only_change_before_production}
+      LEASES_SERVICE_URL: http://arrendamientos:3003
+      LATE_FEE_DAILY_PERCENT: ${LATE_FEE_DAILY_PERCENT:-1}
+    depends_on:
+      finanzas-db:
+        condition: service_healthy
+      arrendamientos:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3004/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+    restart: unless-stopped
+    init: true
+    networks: [rentify-internal]
 
   notificaciones:
     build:
@@ -257,6 +349,8 @@ volumes:
   notifications-postgres-data:
   properties-postgres-data:
   users-postgres-data:
+  leases-postgres-data:
+  finance-postgres-data:
 
 networks:
   rentify-internal:

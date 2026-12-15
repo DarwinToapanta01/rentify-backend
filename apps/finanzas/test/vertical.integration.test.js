@@ -1,0 +1,43 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { once } from 'node:events';
+import { randomUUID } from 'node:crypto';
+import { crearCabecerasContexto } from '@rentify/service-auth';
+import { PrismaClient as PrismaArrendamientos } from '../../arrendamientos/src/infraestructura/cliente-generado/index.js';
+import { GestionarArrendamientos } from '../../arrendamientos/src/aplicacion/GestionarArrendamientos.js';
+import { crearApp as crearAppArrendamientos } from '../../arrendamientos/src/presentacion/app.js';
+import { PrismaClient as PrismaFinanzas } from '../src/infraestructura/cliente-generado/index.js';
+import { ClienteArrendamientos } from '../src/infraestructura/ClienteArrendamientos.js';
+import { GestionarFinanzas } from '../src/aplicacion/GestionarFinanzas.js';
+import { crearApp as crearAppFinanzas } from '../src/presentacion/app.js';
+
+const leasesUrl = process.env.TEST_LEASES_DATABASE_URL, financeUrl = process.env.TEST_FINANCE_DATABASE_URL;
+const secret = 'rentify-test-internal-secret-32-bytes-minimum';
+const headers = (method, path, identidad) => ({ 'content-type': 'application/json', ...crearCabecerasContexto({ secret, method, path, userId: identidad.id, capabilities: identidad.capacidades, externalSubject: identidad.subject, nonce: randomUUID() }) });
+
+test('flujo vertical Arrendamientos -> Finanzas persiste cuota y pago', { skip: !leasesUrl || !financeUrl }, async (t) => {
+  assert.match(leasesUrl, /test/i); assert.match(financeUrl, /test/i);
+  const leasesDb = new PrismaArrendamientos({ datasources: { db: { url: leasesUrl } } }), financeDb = new PrismaFinanzas({ datasources: { db: { url: financeUrl } } });
+  t.after(async () => { await leasesDb.$disconnect(); await financeDb.$disconnect(); });
+  const arr = { id: randomUUID(), capacidades: ['ARRENDADOR'], subject: 'auth0|vertical-arr' }, inq = { id: randomUUID(), capacidades: ['ARRENDATARIO'], subject: 'auth0|vertical-inq' }, unidad = randomUUID();
+  let financeClient;
+  const leases = new GestionarArrendamientos({ prisma: leasesDb, propiedades: { get: async () => ({ id: unidad }) }, finanzas: { get: (...args) => financeClient.get(...args) } });
+  const leasesServer = crearAppArrendamientos({ gestion: leases, secret }).listen(0); await once(leasesServer, 'listening'); t.after(() => leasesServer.close());
+  const leasesBase = `http://127.0.0.1:${leasesServer.address().port}`;
+  let path = '/api/v1/invitaciones'; let response = await fetch(leasesBase + path, { method: 'POST', headers: headers('POST', path, arr), body: JSON.stringify({ unidadId: unidad, inquilinoId: inq.id }) }); const invitacion = (await response.json()).datos; assert.equal(response.status, 201);
+  path = `/api/v1/invitaciones/${invitacion.id}/aceptar`; response = await fetch(leasesBase + path, { method: 'POST', headers: headers('POST', path, inq) }); assert.equal(response.status, 200);
+  path = '/api/v1/contratos'; response = await fetch(leasesBase + path, { method: 'POST', headers: headers('POST', path, arr), body: JSON.stringify({ invitacionId: invitacion.id, inicio: '2027-01-01', fin: '2027-12-31', canonMensual: '200.00', montoGarantia: '200.00', diaVencimiento: 10 }) }); const contrato = (await response.json()).datos; assert.equal(response.status, 201);
+  path = `/api/v1/contratos/${contrato.id}/aceptar-condiciones`; response = await fetch(leasesBase + path, { method: 'POST', headers: headers('POST', path, inq) }); assert.equal(response.status, 200);
+  const finance = new GestionarFinanzas({ prisma: financeDb, arrendamientos: new ClienteArrendamientos({ baseUrl: leasesBase, secret }) });
+  const financeServer = crearAppFinanzas({ gestion: finance, secret }).listen(0); await once(financeServer, 'listening'); t.after(() => financeServer.close()); const financeBase = `http://127.0.0.1:${financeServer.address().port}`;
+  const { ClienteInterno } = await import('../../arrendamientos/src/infraestructura/ClienteInterno.js'); financeClient = new ClienteInterno({ baseUrl: financeBase, secret });
+  path = `/api/v1/contratos/${contrato.id}/garantia`; response = await fetch(financeBase + path, { method: 'POST', headers: headers('POST', path, inq), body: JSON.stringify({ importe: '200.00', medio: 'EFECTIVO' }) }); assert.equal(response.status, 201);
+  path = `/api/v1/contratos/${contrato.id}/garantia/confirmar`; response = await fetch(financeBase + path, { method: 'POST', headers: headers('POST', path, arr) }); assert.equal(response.status, 200);
+  path = `/api/v1/contratos/${contrato.id}/activar`; response = await fetch(leasesBase + path, { method: 'POST', headers: headers('POST', path, arr) }); assert.equal(response.status, 200);
+  path = `/api/v1/contratos/${contrato.id}/cuotas`; response = await fetch(financeBase + path, { method: 'POST', headers: headers('POST', path, arr), body: JSON.stringify({ periodo: '2027-01' }) }); const cuota = (await response.json()).datos; assert.equal(response.status, 201);
+  path = `/api/v1/cuotas/${cuota.id}/pagos`; response = await fetch(financeBase + path, { method: 'POST', headers: headers('POST', path, inq), body: JSON.stringify({ importe: '200.00', medio: 'EFECTIVO' }) }); const pago = (await response.json()).datos;
+  assert.equal(response.status, 201); assert.equal(pago.estado, 'PENDIENTE_APROBACION');
+  const reabierto = new PrismaFinanzas({ datasources: { db: { url: financeUrl } } });
+  assert.equal((await reabierto.pago.findUnique({ where: { id: pago.id } })).id, pago.id);
+  await reabierto.$disconnect();
+});

@@ -1,0 +1,99 @@
+generator client {
+  provider = "prisma-client-js"
+  output = "../src/infraestructura/cliente-generado"
+}
+datasource db {
+  provider = "postgresql"
+  url = env("DATABASE_URL")
+}
+
+enum EstadoInvitacion {
+  PENDIENTE
+  ACEPTADA
+  RECHAZADA
+  CANCELADA
+}
+enum EstadoContrato {
+  PENDIENTE_ACEPTACION
+  PENDIENTE_GARANTIA
+  ACTIVO
+  FINALIZADO
+  CANCELADO
+}
+enum EstadoRenovacion {
+  PENDIENTE
+  ACEPTADA
+  RECHAZADA
+}
+enum EstadoOcupacion {
+  OCUPADA
+  ENTREGA_PENDIENTE
+  ENTREGADA
+}
+
+model Invitacion {
+  id String @id @default(uuid()) @db.Uuid
+  unidadId String @map("unidad_id") @db.Uuid
+  arrendadorId String @map("arrendador_id") @db.Uuid
+  inquilinoId String @map("inquilino_id") @db.Uuid
+  estado EstadoInvitacion @default(PENDIENTE)
+  venceEn DateTime @map("vence_en")
+  creadaEn DateTime @default(now()) @map("creada_en")
+  respondidaEn DateTime? @map("respondida_en")
+  contrato Contrato?
+  @@index([arrendadorId, creadaEn])
+  @@index([inquilinoId, creadaEn])
+  @@map("invitaciones")
+}
+
+model Contrato {
+  id String @id @default(uuid()) @db.Uuid
+  invitacionId String @unique @map("invitacion_id") @db.Uuid
+  invitacion Invitacion @relation(fields:[invitacionId], references:[id])
+  unidadId String @map("unidad_id") @db.Uuid
+  arrendadorId String @map("arrendador_id") @db.Uuid
+  inquilinoId String @map("inquilino_id") @db.Uuid
+  inicio DateTime @db.Date
+  fin DateTime @db.Date
+  canonMensual Decimal @map("canon_mensual") @db.Decimal(12,2)
+  montoGarantia Decimal @map("monto_garantia") @db.Decimal(12,2)
+  diaVencimiento Int @map("dia_vencimiento")
+  versionTerminos String @default("v1") @map("version_terminos")
+  estado EstadoContrato @default(PENDIENTE_ACEPTACION)
+  aceptadoEn DateTime? @map("aceptado_en")
+  creadoEn DateTime @default(now()) @map("creado_en")
+  renovaciones Renovacion[]
+  ocupacion Ocupacion?
+  @@index([arrendadorId, creadoEn])
+  @@index([inquilinoId, creadoEn])
+  @@index([unidadId, estado])
+  @@map("contratos")
+}
+
+model Renovacion {
+  id String @id @default(uuid()) @db.Uuid
+  contratoId String @map("contrato_id") @db.Uuid
+  contrato Contrato @relation(fields:[contratoId], references:[id])
+  inicio DateTime @db.Date
+  fin DateTime @db.Date
+  canonMensual Decimal @map("canon_mensual") @db.Decimal(12,2)
+  versionTerminos String? @map("version_terminos")
+  estado EstadoRenovacion @default(PENDIENTE)
+  propuestaEn DateTime @default(now()) @map("propuesta_en")
+  decididaEn DateTime? @map("decidida_en")
+  @@index([contratoId, estado])
+  @@map("renovaciones")
+}
+
+model Ocupacion {
+  id String @id @default(uuid()) @db.Uuid
+  contratoId String @unique @map("contrato_id") @db.Uuid
+  contrato Contrato @relation(fields:[contratoId], references:[id])
+  unidadId String @map("unidad_id") @db.Uuid
+  estado EstadoOcupacion @default(OCUPADA)
+  ocupadaEn DateTime @default(now()) @map("ocupada_en")
+  solicitadaEn DateTime? @map("solicitada_en")
+  entregadaEn DateTime? @map("entregada_en")
+  @@index([unidadId, estado])
+  @@map("ocupaciones")
+}

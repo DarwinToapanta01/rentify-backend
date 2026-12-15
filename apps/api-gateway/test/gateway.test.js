@@ -4,7 +4,7 @@ import { once } from 'node:events';
 import { crearApp } from '../src/app.js';
 
 const config = { claimsNamespace: 'https://rentify.app', internalSecret: 'rentify-test-internal-secret-32-bytes-minimum',
-  identityNamespace: '2dcad73d-958b-4f73-b6ee-fd30184684f0', usuariosUrl: 'http://usuarios:8000', propiedadesUrl: 'http://propiedades:3002', timeoutMs: 100 };
+  identityNamespace: '2dcad73d-958b-4f73-b6ee-fd30184684f0', usuariosUrl: 'http://usuarios:8000', propiedadesUrl: 'http://propiedades:3002', arrendamientosUrl: 'http://arrendamientos:3003', finanzasUrl: 'http://finanzas:3004', timeoutMs: 100 };
 const verificador = { verificar: async () => ({ sub: 'auth0|synthetic', 'https://rentify.app/roles': ['ARRENDADOR', 'ARRENDATARIO'] }) };
 
 async function servidor(app) { const server = app.listen(0); await once(server, 'listening'); return server; }
@@ -33,4 +33,11 @@ test('rechaza tokens inválidos y rutas fuera del mapa explícito', async (t) =>
   assert.equal((await fetch(`http://127.0.0.1:${server.address().port}/api/v1/usuarios/me`, { headers: { authorization: 'Bearer bad' } })).status, 401);
   const otro = await servidor(crearApp({ verificador, fetchImpl: fetch, config })); t.after(() => otro.close());
   assert.equal((await fetch(`http://127.0.0.1:${otro.address().port}/api/v1/monolito`, { headers: { authorization: 'Bearer ok' } })).status, 404);
+});
+
+test('separa rutas de Arrendamientos y Finanzas sin fallback', async (t) => {
+  const urls=[]; const fetchImpl=async(url)=>{urls.push(url);return new Response('{}',{headers:{'content-type':'application/json'}});};
+  const server=await servidor(crearApp({verificador,fetchImpl,config}));t.after(()=>server.close());const base=`http://127.0.0.1:${server.address().port}`;
+  for(const path of ['/api/v1/contratos/00000000-0000-4000-8000-000000000001','/api/v1/invitaciones','/api/v1/contratos/00000000-0000-4000-8000-000000000001/cuotas','/api/v1/pagos/00000000-0000-4000-8000-000000000001/aprobar']) await fetch(base+path,{headers:{authorization:'Bearer ok'}});
+  assert.deepEqual(urls.map(x=>new URL(x).host),['arrendamientos:3003','arrendamientos:3003','finanzas:3004','finanzas:3004']);
 });

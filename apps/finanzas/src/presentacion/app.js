@@ -1,0 +1,20 @@
+import express from'express';import helmet from'helmet';import{z}from'zod';import{crearMiddlewareContextoInterno}from'@rentify/service-auth';
+const monto=z.string().regex(/^(0|[1-9]\d*)(\.\d{1,2})?$/),pago=z.strictObject({importe:monto,medio:z.enum(['EFECTIVO','TRANSFERENCIA']),referencia:z.string().max(100).optional()}),cuota=z.strictObject({periodo:z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/)}),cargo=z.strictObject({descripcion:z.string().min(3).max(500),importe:monto}),rechazo=z.strictObject({observacion:z.string().max(500).optional()}),cambio=z.strictObject({canonBase:monto});
+const a=fn=>(q,r,n)=>Promise.resolve(fn(q,r)).catch(n),v=s=>(q,r,n)=>{const x=s.safeParse(q.body);if(!x.success)return r.status(400).json({exito:false,codigo:'DATOS_INVALIDOS',detalles:x.error.issues});q.datos=x.data;n();};
+export function crearApp({gestion,secret,listo=()=>true}){const app=express();app.use(helmet(),express.json({limit:'256kb'}));app.get('/health',(_q,r)=>r.status(listo()?200:503).json({status:listo()?'ok':'unavailable',service:'finanzas'}));app.use('/api/v1',crearMiddlewareContextoInterno({secret}));
+ app.post('/api/v1/contratos/:id/cuotas',v(cuota),a(async(q,r)=>r.status(201).json({exito:true,datos:await gestion.generarCuota(q.params.id,q.datos,q.usuario)})));
+ app.get('/api/v1/contratos/:id/cuotas',a(async(q,r)=>r.json({exito:true,datos:await gestion.listarCuotas(q.params.id,q.usuario)})));
+ app.get('/api/v1/contratos/:id/pagos',a(async(q,r)=>r.json({exito:true,datos:await gestion.listarPagos(q.params.id,q.usuario)})));
+ app.post('/api/v1/cuotas/:id/pagos',v(pago),a(async(q,r)=>r.status(201).json({exito:true,datos:await gestion.registrarPago(q.params.id,q.datos,q.usuario)})));
+ app.post('/api/v1/pagos/:id/aprobar',a(async(q,r)=>r.json({exito:true,datos:await gestion.revisarPago(q.params.id,true,{},q.usuario)})));
+ app.post('/api/v1/pagos/:id/rechazar',v(rechazo),a(async(q,r)=>r.json({exito:true,datos:await gestion.revisarPago(q.params.id,false,q.datos,q.usuario)})));
+ app.get('/api/v1/cuotas/:id/mora',a(async(q,r)=>r.json({exito:true,datos:await gestion.mora(q.params.id,q.usuario)})));
+ app.patch('/api/v1/cuotas/:id',v(cambio),a(async(q,r)=>r.json({exito:true,datos:await gestion.modificarCuota(q.params.id,q.datos,q.usuario)})));
+ app.post('/api/v1/contratos/:id/garantia',v(pago),a(async(q,r)=>r.status(201).json({exito:true,datos:await gestion.registrarGarantia(q.params.id,q.datos,q.usuario)})));
+ app.get('/api/v1/contratos/:id/garantia',a(async(q,r)=>r.json({exito:true,datos:await gestion.obtenerGarantia(q.params.id,q.usuario)})));
+ app.post('/api/v1/contratos/:id/garantia/confirmar',a(async(q,r)=>r.json({exito:true,datos:await gestion.confirmarGarantia(q.params.id,q.usuario)})));
+ app.post('/api/v1/contratos/:id/cargos',v(cargo),a(async(q,r)=>r.status(201).json({exito:true,datos:await gestion.registrarCargo(q.params.id,q.datos,q.usuario)})));
+ app.get('/api/v1/contratos/:id/cargos',a(async(q,r)=>r.json({exito:true,datos:await gestion.listarCargos(q.params.id,q.usuario)})));
+ app.post('/api/v1/cargos/:id/aprobar',a(async(q,r)=>r.json({exito:true,datos:await gestion.aprobarCargo(q.params.id,q.usuario)})));
+ app.post('/api/v1/contratos/:id/liquidacion-garantia',a(async(q,r)=>r.json({exito:true,datos:await gestion.liquidarGarantia(q.params.id,q.usuario)})));
+ app.use((_q,r)=>r.status(404).json({exito:false,codigo:'RUTA_NO_ENCONTRADA'}));app.use((e,q,r,n)=>r.status(e.status??500).json({exito:false,codigo:e.codigo??'ERROR_INTERNO',mensaje:e.codigo?e.message:'Error interno.'}));return app;}

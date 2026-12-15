@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { crearCabecerasContexto, crearMiddlewareContextoInterno } from '../src/index.js';
+import vector from './fixtures/context-v1.json' with { type: 'json' };
 
 const secret = 'rentify-test-internal-secret-32-bytes-minimum';
 const userId = '00000000-0000-4000-8000-000000000001';
@@ -30,4 +31,19 @@ test('rechaza firma alterada, ruta diferente y contexto vencido', () => {
     crearMiddlewareContextoInterno({ secret, reloj: () => ahora })(req, res, () => {});
     assert.equal(estado, 401);
   }
+});
+
+test('firma el sujeto externo opcional de forma retrocompatible', () => {
+  const timestamp = 1_000_000;
+  const path = '/api/v1/usuarios/me';
+  const headers = crearCabecerasContexto({ secret, method: 'GET', path, userId, capabilities: ['ARRENDATARIO'], timestamp, externalSubject: 'auth0|synthetic-user' });
+  const req = { method: 'GET', originalUrl: path, get: (nombre) => headers[nombre] };
+  crearMiddlewareContextoInterno({ secret, reloj: () => timestamp })(req, {}, () => {});
+  assert.equal(req.usuario.identidadExterna, 'auth0|synthetic-user');
+});
+
+test('produce el vector de interoperabilidad Node.js/Python', () => {
+  const headers = crearCabecerasContexto({ secret: vector.secret, method: vector.method, path: vector.path, userId: vector.userId,
+    capabilities: vector.capabilities, timestamp: vector.timestamp, externalSubject: vector.subject, nonce: vector.nonce });
+  assert.equal(headers['x-rentify-context-signature'], vector.signature);
 });

@@ -1,0 +1,12 @@
+{
+  "secret": "rentify-test-internal-secret-32-bytes-minimum",
+  "method": "GET",
+  "path": "/api/v1/usuarios/me?vista=resumen",
+  "namespace": "2dcad73d-958b-4f73-b6ee-fd30184684f0",
+  "subject": "auth0|interop-user",
+  "timestamp": 1797292800000,
+  "nonce": "11111111-2222-4333-8444-555555555555",
+  "userId": "f0a16a3f-b3c9-5beb-8933-b0028d3736a6",
+  "capabilities": ["ARRENDADOR", "ARRENDATARIO"],
+  "signature": "28656ddd89401d8937d7194b369c3d6af4878c3eef528c165fcf43ab4d31d45b"
+}

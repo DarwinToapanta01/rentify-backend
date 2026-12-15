@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { once } from 'node:events';
+import { crearApp } from '../src/app.js';
+
+const config = { claimsNamespace: 'https://rentify.app', internalSecret: 'rentify-test-internal-secret-32-bytes-minimum',
+  identityNamespace: '2dcad73d-958b-4f73-b6ee-fd30184684f0', usuariosUrl: 'http://usuarios:8000', propiedadesUrl: 'http://propiedades:3002', timeoutMs: 100 };
+const verificador = { verificar: async () => ({ sub: 'auth0|synthetic', 'https://rentify.app/roles': ['ARRENDADOR', 'ARRENDATARIO'] }) };
+
+async function servidor(app) { const server = app.listen(0); await once(server, 'listening'); return server; }
+
+test('protege rutas y enruta Usuarios con contexto firmado, no al monolito', async (t) => {
+  let llamada;
+  const fetchImpl = async (url, options) => { llamada = { url, options }; return new Response(JSON.stringify({ exito: true }), { headers: { 'content-type': 'application/json' } }); };
+  const server = await servidor(crearApp({ verificador, fetchImpl, config })); t.after(() => server.close());
+  const base = `http://127.0.0.1:${server.address().port}`;
+  assert.equal((await fetch(`${base}/api/v1/usuarios/me`)).status, 401);
+  const response = await fetch(`${base}/api/v1/usuarios/me`, { headers: { authorization: 'Bearer synthetic', 'x-rentify-user-id': 'attacker' } });
+  assert.equal(response.status, 200); assert.equal(llamada.url, 'http://usuarios:8000/api/v1/usuarios/me');
+  assert.match(llamada.options.headers['x-rentify-context-signature'], /^[0-9a-f]{64}$/);
+  assert.notEqual(llamada.options.headers['x-rentify-user-id'], 'attacker');
+});
+
+test('enruta Propiedades y devuelve 503 controlado ante caída independiente', async (t) => {
+  const server = await servidor(crearApp({ verificador, fetchImpl: async () => { throw new Error('offline'); }, config })); t.after(() => server.close());
+  const response = await fetch(`http://127.0.0.1:${server.address().port}/api/v1/propiedades`, { headers: { authorization: 'Bearer synthetic' } });
+  assert.equal(response.status, 503); assert.equal((await response.json()).codigo, 'SERVICIO_NO_DISPONIBLE');
+});
+
+test('rechaza tokens inválidos y rutas fuera del mapa explícito', async (t) => {
+  const invalido = { verificar: async () => { throw new Error('bad token'); } };
+  const server = await servidor(crearApp({ verificador: invalido, fetchImpl: fetch, config })); t.after(() => server.close());
+  assert.equal((await fetch(`http://127.0.0.1:${server.address().port}/api/v1/usuarios/me`, { headers: { authorization: 'Bearer bad' } })).status, 401);
+  const otro = await servidor(crearApp({ verificador, fetchImpl: fetch, config })); t.after(() => otro.close());
+  assert.equal((await fetch(`http://127.0.0.1:${otro.address().port}/api/v1/monolito`, { headers: { authorization: 'Bearer ok' } })).status, 404);
+});

@@ -6,6 +6,10 @@
 # Dependencias instaladas
 node_modules
 **/node_modules
+.venv*
+**/__pycache__
+**/.pytest_cache
+*.pyc
 apps/notificaciones/src/infraestructura/persistencia/cliente-generado
 apps/propiedades/src/infraestructura/persistencia/cliente-generado
 

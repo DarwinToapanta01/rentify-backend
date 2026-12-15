@@ -60,6 +60,79 @@ services:
     networks:
       - rentify-internal
 
+  usuarios-db:
+    image: postgres:16.11-alpine3.22
+    environment:
+      POSTGRES_DB: ${USERS_DB_NAME:-rentify_users}
+      POSTGRES_USER: ${USERS_DB_USER:-rentify_users}
+      POSTGRES_PASSWORD: ${USERS_DB_PASSWORD:-rentify_users_dev}
+    volumes:
+      - users-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+    restart: unless-stopped
+    networks:
+      - rentify-internal
+
+  usuarios:
+    build:
+      context: .
+      dockerfile: apps/usuarios/Dockerfile
+    environment:
+      DATABASE_URL: ${USERS_DATABASE_URL:-postgresql+psycopg://rentify_users:rentify_users_dev@usuarios-db:5432/rentify_users}
+      INTERNAL_IDENTITY_SECRET: ${INTERNAL_IDENTITY_SECRET:-rentify_internal_dev_only_change_before_production}
+      IDENTITY_UUID_NAMESPACE: ${IDENTITY_UUID_NAMESPACE:-2dcad73d-958b-4f73-b6ee-fd30184684f0}
+      INTERNAL_IDENTITY_MAX_AGE_MS: ${INTERNAL_IDENTITY_MAX_AGE_MS:-60000}
+    depends_on:
+      usuarios-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+    restart: unless-stopped
+    networks:
+      - rentify-internal
+
+  api-gateway:
+    build:
+      context: .
+      dockerfile: apps/api-gateway/Dockerfile
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      AUTH0_ISSUER_BASE_URL: ${AUTH0_ISSUER_BASE_URL:-https://tenant.example.auth0.com/}
+      AUTH0_AUDIENCE: ${AUTH0_AUDIENCE:-https://api.rentify.local}
+      AUTH0_CLAIMS_NAMESPACE: ${AUTH0_CLAIMS_NAMESPACE:-https://rentify.app}
+      INTERNAL_IDENTITY_SECRET: ${INTERNAL_IDENTITY_SECRET:-rentify_internal_dev_only_change_before_production}
+      IDENTITY_UUID_NAMESPACE: ${IDENTITY_UUID_NAMESPACE:-2dcad73d-958b-4f73-b6ee-fd30184684f0}
+      USERS_SERVICE_URL: http://usuarios:8000
+      PROPERTIES_SERVICE_URL: http://propiedades:3002
+      GATEWAY_TIMEOUT_MS: ${GATEWAY_TIMEOUT_MS:-3000}
+    ports:
+      - "127.0.0.1:${GATEWAY_PORT:-3000}:3000"
+    depends_on:
+      usuarios:
+        condition: service_healthy
+      propiedades:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+    restart: unless-stopped
+    init: true
+    networks:
+      - rentify-internal
+
   propiedades:
     build:
       context: .
@@ -70,8 +143,6 @@ services:
       DATABASE_URL: ${PROPERTIES_DATABASE_URL:-postgresql://rentify_properties:rentify_properties_dev@propiedades-db:5432/rentify_properties?schema=public}
       INTERNAL_IDENTITY_SECRET: ${INTERNAL_IDENTITY_SECRET:-rentify_internal_dev_only_change_before_production}
       INTERNAL_IDENTITY_MAX_AGE_MS: ${INTERNAL_IDENTITY_MAX_AGE_MS:-60000}
-    ports:
-      - "127.0.0.1:${PROPERTIES_PORT:-3002}:3002"
     depends_on:
       propiedades-db:
         condition: service_healthy
@@ -185,6 +256,7 @@ volumes:
   rabbitmq-data:
   notifications-postgres-data:
   properties-postgres-data:
+  users-postgres-data:
 
 networks:
   rentify-internal:

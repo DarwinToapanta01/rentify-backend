@@ -30,7 +30,7 @@ El frontend conservará `/api/v1`. El futuro Gateway verificará Auth0 y enrutar
 
 ## Seguridad interna
 
-`@rentify/service-auth` firma con HMAC el método, ruta, UUID, capacidades y timestamp. No sustituye Auth0: el Gateway debe validar el access token antes de firmar. Los servicios no deben exponerse a Internet y cada caso de uso filtra por propietario o participante.
+`@rentify/service-auth` firma con HMAC el método, ruta, UUID, capacidades, timestamp, sujeto externo y nonce. No sustituye Auth0: el Gateway valida primero el access token. Los servicios no se exponen a Internet y cada caso de uso filtra por propietario o participante.
 
 ## Frontend mínimo para la demostración
 
@@ -47,6 +47,37 @@ Login Auth0, selección de capacidad, perfil, propiedades/unidades, invitaciones
 7. Inbox/Outbox y deduplicación de Notificaciones.
 8. Suites y reconstrucción desde un clon limpio.
 
-## Siguiente bloque exacto
+## Bloque 2 implementado: Gateway y Usuarios
 
-Implementar API Gateway y Usuarios. Usuarios es candidato a Python + FastAPI conservando UUID, `sub`, correo verificado y capacidades. El Gateway validará Auth0, firmará el contexto interno y enrutará Propiedades; entonces se retirará la exposición directa temporal del puerto 3002.
+- `apps/api-gateway` es el único puerto público de Usuarios y Propiedades. Valida JWT RS256 con JOSE/JWKS, issuer, audience y expiración; su mapa explícito nunca reenvía al monolito.
+- `apps/usuarios` usa Python 3.13, FastAPI, SQLAlchemy, Alembic y PostgreSQL autónomo. No almacena contraseñas ni consulta tablas del monolito.
+- El UUID local es UUIDv5(namespace, `sub`). El contexto interno firma método, ruta con query string, UUID, capacidades ordenadas, timestamp, `sub` y nonce. La ventana es de 60 segundos y cada nonce solo puede consumirse una vez por instancia.
+- Propiedades dejó de publicar el puerto 3002. Las bases de Usuarios y Propiedades solo están en la red interna de Compose.
+
+| Evidencia | Resultado esperado |
+|---|---|
+| `GET /api/v1/usuarios/me` con access token válido | Perfil persistido en `rentify_users` |
+| `GET /api/v1/propiedades` con capacidad ARRENDADOR | Inventario persistido en `rentify_properties` |
+| Detener `propiedades` | Gateway y Usuarios continúan sanos; ruta de Propiedades devuelve 503 |
+| Reiniciar `propiedades` | Healthcheck vuelve a 200 y no se pierde inventario |
+| Ruta no mapeada | 404; nunca hay fallback al monolito |
+
+Demostración segura (PowerShell, con un access token de prueba del tenant configurado):
+
+```powershell
+docker compose up -d --wait usuarios-db usuarios propiedades-db propiedades api-gateway
+$token = '<ACCESS_TOKEN_DE_PRUEBA>'
+Invoke-RestMethod http://127.0.0.1:3000/api/v1/usuarios/me -Headers @{ Authorization = "Bearer $token" }
+Invoke-RestMethod http://127.0.0.1:3000/api/v1/propiedades -Headers @{ Authorization = "Bearer $token" }
+docker compose stop propiedades
+Invoke-WebRequest http://127.0.0.1:3000/api/v1/propiedades -Headers @{ Authorization = "Bearer $token" } -SkipHttpErrorCheck
+Invoke-RestMethod http://127.0.0.1:3000/api/v1/usuarios/me -Headers @{ Authorization = "Bearer $token" }
+docker compose start propiedades
+docker compose exec -T api-gateway node -e "fetch('http://propiedades:3002/health').then(async r=>console.log(r.status,await r.text()))"
+```
+
+El token debe contener `ARRENDADOR` o `ARRENDATARIO` en `https://rentify.app/capabilities`, `https://rentify.app/roles` o `permissions`. No se incluye un bypass JWT de desarrollo.
+
+## Siguiente bloque
+
+Extraer Arrendamientos, incluida la proyección o API necesaria para calcular disponibilidad sin consultar tablas de Propiedades ni del monolito.

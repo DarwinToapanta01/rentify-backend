@@ -1,11 +1,47 @@
 import { RegistroEntregaCorreo } from '../../aplicacion/puertos/RegistroEntregaCorreo.js';
 import { ErrorPermanenteEvento } from '../../dominio/errores/ErroresProcesamiento.js';
+import { notificationEmailDeliveredV1Schema, notificationEmailFailedV1Schema } from '@rentify/event-contracts';
 
 const seleccionar = {
   id: true, requestedEventId: true, deliveryId: true, destinatario: true,
   estado: true, intentos: true, retryable: true, intentoIniciadoEn: true, intentoId: true,
   providerMessageId: true, entregadoEn: true, ultimoError: true
 };
+
+function validarResultado(evento, entrega, tipo) {
+  const esquema = tipo === 'entregado' ? notificationEmailDeliveredV1Schema : notificationEmailFailedV1Schema;
+  const resultado = esquema.safeParse(evento);
+  if (!resultado.success || resultado.data.aggregateId !== entrega.id ||
+      resultado.data.data.requestedEventId !== entrega.requestedEventId ||
+      resultado.data.data.recipient.email !== entrega.destinatario) {
+    throw new Error('EVENTO_RESULTADO_INVALIDO');
+  }
+  if (tipo === 'entregado' && resultado.data.data.providerMessageId !== entrega.providerMessageId) {
+    throw new Error('EVENTO_RESULTADO_INCONSISTENTE');
+  }
+  if (tipo === 'fallido' && (resultado.data.data.attempt !== entrega.intentos ||
+      resultado.data.data.retryable !== entrega.retryable || resultado.data.data.errorCode !== entrega.ultimoError)) {
+    throw new Error('EVENTO_RESULTADO_INCONSISTENTE');
+  }
+  return resultado.data;
+}
+
+async function registrarResultado(tx, entrega, evento, fecha, tipo) {
+  const payload = validarResultado(evento, entrega, tipo);
+  await tx.eventoOutboxNotificacion.create({
+    data: {
+      id: payload.eventId,
+      entregaId: entrega.id,
+      nombreEvento: payload.eventName,
+      versionEsquema: payload.schemaVersion,
+      agregadoId: payload.aggregateId,
+      correlationId: payload.correlationId,
+      payload,
+      creadoEn: fecha,
+      proximaPublicacionEn: fecha
+    }
+  });
+}
 
 export class RegistroEntregaCorreoPrisma extends RegistroEntregaCorreo {
   constructor(prisma) { super(); this.prisma = prisma; }
@@ -60,21 +96,37 @@ export class RegistroEntregaCorreoPrisma extends RegistroEntregaCorreo {
     });
   }
 
-  async marcarEntregado(eventId, { intentoId, fecha, providerMessageId }) {
-    const cambio = await this.prisma.entregaCorreo.updateMany({
-      where: { requestedEventId: eventId, estado: 'ENVIANDO', intentoId },
-      data: { estado: 'ENTREGADO', entregadoEn: fecha, providerMessageId, retryable: false, intentoId: null }
+  async marcarEntregado(eventId, { intentoId, fecha, providerMessageId, eventoResultado }) {
+    return this.prisma.$transaction(async (tx) => {
+      const actual = await tx.entregaCorreo.findUnique({ where: { requestedEventId: eventId }, select: seleccionar });
+      if (!actual) throw new Error('ENTREGA_NO_PREPARADA');
+      if (actual.estado === 'ENTREGADO') {
+        const existente = await tx.eventoOutboxNotificacion.findUnique({ where: { entregaId: actual.id } });
+        if (!existente || actual.providerMessageId !== providerMessageId) throw new Error('RESULTADO_ENTREGA_CONFLICTIVO');
+        return actual;
+      }
+      const cambio = await tx.entregaCorreo.updateMany({
+        where: { requestedEventId: eventId, estado: 'ENVIANDO', intentoId },
+        data: { estado: 'ENTREGADO', entregadoEn: fecha, providerMessageId, retryable: false, intentoId: null }
+      });
+      if (cambio.count !== 1) throw new Error('INTENTO_ENTREGA_PERDIDO');
+      const final = await tx.entregaCorreo.findUnique({ where: { requestedEventId: eventId }, select: seleccionar });
+      await registrarResultado(tx, final, eventoResultado, fecha, 'entregado');
+      return final;
     });
-    if (cambio.count !== 1) throw new Error('INTENTO_ENTREGA_PERDIDO');
-    return this.prisma.entregaCorreo.findUnique({ where: { requestedEventId: eventId }, select: seleccionar });
   }
 
-  async marcarFallido(eventId, { intentoId, retryable, codigoError }) {
-    const cambio = await this.prisma.entregaCorreo.updateMany({
-      where: { requestedEventId: eventId, estado: 'ENVIANDO', intentoId },
-      data: { estado: 'FALLIDO', retryable, ultimoError: codigoError.slice(0, 64), intentoId: null }
+  async marcarFallido(eventId, { intentoId, fecha = new Date(), retryable, codigoError, eventoResultado }) {
+    return this.prisma.$transaction(async (tx) => {
+      const cambio = await tx.entregaCorreo.updateMany({
+        where: { requestedEventId: eventId, estado: 'ENVIANDO', intentoId },
+        data: { estado: 'FALLIDO', retryable, ultimoError: codigoError.slice(0, 64), intentoId: null }
+      });
+      if (cambio.count !== 1) throw new Error('INTENTO_ENTREGA_PERDIDO');
+      const final = await tx.entregaCorreo.findUnique({ where: { requestedEventId: eventId }, select: seleccionar });
+      if (retryable && eventoResultado) throw new Error('RESULTADO_FALLIDO_NO_DEFINITIVO');
+      if (!retryable) await registrarResultado(tx, final, eventoResultado, fecha, 'fallido');
+      return final;
     });
-    if (cambio.count !== 1) throw new Error('INTENTO_ENTREGA_PERDIDO');
-    return this.prisma.entregaCorreo.findUnique({ where: { requestedEventId: eventId }, select: seleccionar });
   }
 }

@@ -79,6 +79,38 @@ services:
     networks:
       - rentify-internal
 
+  notificaciones-resultados-publicador:
+    profiles: ["notifications-results"]
+    build:
+      context: .
+      dockerfile: apps/notificaciones/Dockerfile
+    command: ["sh", "-c", "npx prisma migrate deploy --schema prisma/schema.prisma && node src/publicador-resultados.js"]
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: ${NOTIFICATIONS_DATABASE_URL:-postgresql://rentify_notifications:rentify_notifications_dev@notificaciones-db:5432/rentify_notifications?schema=public}
+      AMQP_HOST: rabbitmq
+      AMQP_PORT: 5672
+      AMQP_VHOST: rentify
+      AMQP_USER: ${RABBITMQ_USER:-rentify}
+      AMQP_PASSWORD: ${RABBITMQ_PASSWORD:-rentify_dev_only}
+      NOTIFICATIONS_RESULTS_PUBLISHER_ENABLED: ${NOTIFICATIONS_RESULTS_PUBLISHER_ENABLED:-false}
+      NOTIFICATIONS_RESULTS_EXCHANGE: rentify.events
+      NOTIFICATIONS_RESULTS_BATCH_SIZE: ${NOTIFICATIONS_RESULTS_BATCH_SIZE:-25}
+      NOTIFICATIONS_RESULTS_POLL_INTERVAL_MS: ${NOTIFICATIONS_RESULTS_POLL_INTERVAL_MS:-1000}
+      NOTIFICATIONS_RESULTS_CLAIM_TIMEOUT_SECONDS: ${NOTIFICATIONS_RESULTS_CLAIM_TIMEOUT_SECONDS:-60}
+      NOTIFICATIONS_RESULTS_MAX_ATTEMPTS: ${NOTIFICATIONS_RESULTS_MAX_ATTEMPTS:-20}
+      NOTIFICATIONS_RESULTS_BACKOFF_BASE_MS: ${NOTIFICATIONS_RESULTS_BACKOFF_BASE_MS:-1000}
+      NOTIFICATIONS_RESULTS_BACKOFF_MAX_MS: ${NOTIFICATIONS_RESULTS_BACKOFF_MAX_MS:-300000}
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      notificaciones-db:
+        condition: service_healthy
+    restart: on-failure
+    init: true
+    networks:
+      - rentify-internal
+
   outbox-publicador:
     profiles: ["outbox"]
     build:

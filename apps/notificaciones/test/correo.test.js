@@ -79,15 +79,18 @@ test('demo y preparado nunca llaman al transporte SMTP', async () => {
 });
 
 test('una aceptación SMTP sin confirmación durable queda ambigua y no se reenvía', async () => {
-  let envios = 0; let primera = true;
+  let envios = 0; let primera = true; const entregaId = randomUUID();
   const registro = {
     preparar: async () => ({ estado: 'PREPARADO' }),
-    iniciarIntento: async () => primera ? { estado: 'ENVIANDO', intentos: 1 } : { estado: 'AMBIGUO', intentos: 1 },
+    iniciarIntento: async () => primera
+      ? { id: entregaId, destinatario: eventoVigente().data.recipient.email, estado: 'ENVIANDO', intentos: 1 }
+      : { id: entregaId, destinatario: eventoVigente().data.recipient.email, estado: 'AMBIGUO', intentos: 1 },
     marcarEntregado: async () => { primera = false; throw new Error('base no disponible'); }
   };
   const procesador = new ProcesarCorreoInvitacion({ modo: 'smtp-enabled', descifrador: { descifrar: async () => 'x'.repeat(40) },
     constructorMensaje: { construir: () => ({}) }, transporte: { enviar: async () => { envios++; return { providerMessageId: 'smtp-1' }; } },
-    registro, eventosResultado: {}, reloj: () => new Date('2026-12-03T19:00:00Z'), generarId: randomUUID });
+    registro, eventosResultado: new CrearEventosResultadoCorreo(),
+    reloj: () => new Date('2026-12-03T19:00:00Z'), generarId: randomUUID });
   await assert.rejects(procesador.ejecutar(eventoVigente()), ErrorTransitorioEvento);
   assert.equal((await procesador.ejecutar(eventoVigente())).estado, 'ambiguo');
   assert.equal(envios, 1);

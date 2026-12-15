@@ -25,24 +25,29 @@ export class ProcesarCorreoInvitacion {
     if (entrega.estado === 'ENTREGADO') return { estado: 'entregado', deliveryId: evento.deliveryId };
     if (entrega.estado === 'AMBIGUO') return { estado: 'ambiguo', deliveryId: evento.deliveryId };
     if (entrega.estado === 'OCUPADO') throw new ErrorTransitorioEvento('ENTREGA_EN_CURSO', { codigo: 'ENTREGA_EN_CURSO' });
-    if (entrega.estado === 'FALLIDO') return { estado: 'fallido', deliveryId: evento.deliveryId,
-      eventoResultado: this.eventosResultado.fallido({ solicitud: evento, entrega, fecha: ahora }) };
+    if (entrega.estado === 'FALLIDO') return { estado: 'fallido', deliveryId: evento.deliveryId };
     try {
       const respuesta = await this.transporte.enviar(mensaje);
       const fecha = this.reloj();
-      const final = await this.registro.marcarEntregado(evento.eventId, { intentoId, fecha, providerMessageId: respuesta.providerMessageId });
-      return { estado: 'entregado', deliveryId: evento.deliveryId,
-        eventoResultado: this.eventosResultado.entregado({ solicitud: evento, entrega: final, fecha }) };
+      const eventoResultado = this.eventosResultado.entregado({ solicitud: evento,
+        entrega: { ...entrega, estado: 'ENTREGADO', entregadoEn: fecha, providerMessageId: respuesta.providerMessageId }, fecha });
+      await this.registro.marcarEntregado(evento.eventId, {
+        intentoId, fecha, providerMessageId: respuesta.providerMessageId, eventoResultado
+      });
+      return { estado: 'entregado', deliveryId: evento.deliveryId, eventoResultado };
     } catch (error) {
       if (!(error instanceof ErrorPermanenteEvento) && !(error instanceof ErrorTransitorioEvento)) {
         throw new ErrorTransitorioEvento('RESULTADO_ENTREGA_NO_PERSISTIDO', { cause: error, codigo: 'RESULTADO_ENTREGA_NO_PERSISTIDO' });
       }
       const retryable = error instanceof ErrorTransitorioEvento && entrega.intentos < this.maxIntentos;
       const fecha = this.reloj();
-      const final = await this.registro.marcarFallido(evento.eventId, { intentoId, retryable, codigoError: error.codigo });
+      const eventoResultado = retryable ? undefined : this.eventosResultado.fallido({ solicitud: evento,
+        entrega: { ...entrega, estado: 'FALLIDO', retryable, ultimoError: error.codigo }, fecha });
+      await this.registro.marcarFallido(evento.eventId, {
+        intentoId, fecha, retryable, codigoError: error.codigo, eventoResultado
+      });
       if (retryable) throw error;
-      return { estado: 'fallido', deliveryId: evento.deliveryId,
-        eventoResultado: this.eventosResultado.fallido({ solicitud: evento, entrega: final, fecha }) };
+      return { estado: 'fallido', deliveryId: evento.deliveryId, eventoResultado };
     }
   }
 }

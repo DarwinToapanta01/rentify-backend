@@ -39,6 +39,26 @@
       "arguments": {
         "x-queue-type": "quorum"
       }
+    },
+    {
+      "name": "notifications.results.q",
+      "vhost": "rentify",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-dead-letter-exchange": "rentify.events.dlx",
+        "x-dead-letter-routing-key": "rentify.notifications.result.dead",
+        "x-queue-type": "quorum"
+      }
+    },
+    {
+      "name": "notifications.results.dlq",
+      "vhost": "rentify",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
     }
   ],
   "bindings": [
@@ -56,6 +76,30 @@
       "destination": "notifications.email-requested.dlq",
       "destination_type": "queue",
       "routing_key": "rentify.invitations.email-requested.dead",
+      "arguments": {}
+    },
+    {
+      "source": "rentify.events",
+      "vhost": "rentify",
+      "destination": "notifications.results.q",
+      "destination_type": "queue",
+      "routing_key": "rentify.notifications.email-delivered",
+      "arguments": {}
+    },
+    {
+      "source": "rentify.events",
+      "vhost": "rentify",
+      "destination": "notifications.results.q",
+      "destination_type": "queue",
+      "routing_key": "rentify.notifications.email-failed",
+      "arguments": {}
+    },
+    {
+      "source": "rentify.events.dlx",
+      "vhost": "rentify",
+      "destination": "notifications.results.dlq",
+      "destination_type": "queue",
+      "routing_key": "rentify.notifications.result.dead",
       "arguments": {}
     }
   ]

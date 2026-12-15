@@ -7,6 +7,7 @@
   "exports": "./src/index.js",
   "scripts": {
     "start": "node src/index.js",
+    "start:results-publisher": "node src/publicador-resultados.js",
     "prisma:generate": "prisma generate --schema prisma/schema.prisma",
     "pretest": "npm run prisma:generate",
     "test": "node --test test/*.test.js"

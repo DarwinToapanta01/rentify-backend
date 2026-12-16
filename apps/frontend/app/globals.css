@@ -1,0 +1,20 @@
+@import "tailwindcss";
+
+:root { color-scheme: dark; --graphite: #0d1211; --emerald: #10b981; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #090d0c; color: #e7eeeb; font-family: Arial, Helvetica, sans-serif; }
+button, input, select, textarea { font: inherit; }
+.panel { border: 1px solid #26332f; background: rgba(17, 24, 22, .92); border-radius: 1rem; box-shadow: 0 18px 50px rgba(0,0,0,.22); }
+.field { width: 100%; border: 1px solid #34423d; background: #0d1412; color: #f0f7f4; border-radius: .65rem; padding: .7rem .8rem; outline: none; }
+.field:focus { border-color: #10b981; box-shadow: 0 0 0 3px rgba(16,185,129,.12); }
+.btn { display:inline-flex; align-items:center; justify-content:center; gap:.45rem; border-radius:.65rem; padding:.68rem .9rem; font-weight:700; cursor:pointer; border:1px solid transparent; transition:.18s; }
+.btn:disabled { opacity:.45; cursor:not-allowed; }
+.btn-primary { background:#10b981; color:#04110c; }.btn-primary:hover{background:#34d399}
+.btn-secondary { background:#17211e; color:#dce8e3; border-color:#34423d; }.btn-secondary:hover{border-color:#10b981}
+.btn-danger { background:#351818;color:#fecaca;border-color:#713232; }
+.label { display:block; color:#aabbb4; font-size:.78rem; font-weight:700; margin-bottom:.35rem; text-transform:uppercase; letter-spacing:.06em; }
+.table-wrap { overflow:auto; border:1px solid #293832; border-radius:.8rem; }
+table { width:100%; border-collapse:collapse; font-size:.88rem; } th { color:#91a49c; text-align:left; font-size:.72rem; text-transform:uppercase; letter-spacing:.06em; } th,td { padding:.78rem; border-bottom:1px solid #25312d; } tr:last-child td{border-bottom:0}
+.status { display:inline-flex; border:1px solid #355047; background:#14251f; color:#6ee7b7; padding:.22rem .55rem; border-radius:999px; font-size:.7rem; font-weight:800; }
+.error { border:1px solid #713838; background:#2b1717; color:#fecaca; padding:.8rem; border-radius:.7rem; }
+.notice { border:1px solid #365047; background:#13231e; color:#b7ead7; padding:.8rem; border-radius:.7rem; }

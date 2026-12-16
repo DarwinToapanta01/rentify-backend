@@ -23,6 +23,8 @@
     "test:gateway": "npm test --workspace @rentify/api-gateway",
     "test:arrendamientos": "npm test --workspace @rentify/arrendamientos",
     "test:finanzas": "npm test --workspace @rentify/finanzas",
+    "test:frontend": "npm test --workspace @rentify/frontend",
+    "build:frontend": "npm run build --workspace @rentify/frontend",
     "test:outbox": "node --test tests/outbox/*.test.js",
     "test:outbox:integration": "node --test tests/integracion/outboxPrisma.test.js",
     "infra:rabbitmq:validate": "docker compose config --quiet",

@@ -2,12 +2,15 @@
 
 ## Migración a microservicios - Unidad 2
 
-El monolito continúa operativo mientras se extraen capacidades mediante un patrón strangler. Actualmente funcionan dos microservicios de negocio independientes:
+El monolito continúa preservado mientras la experiencia de Unidad 2 opera mediante API Gateway. El sistema distribuido incluye cinco microservicios independientes:
 
 - `apps/notificaciones`: Inbox, correo preparado y Outbox de resultados; SMTP real apagado.
 - `apps/propiedades`: inventario de propiedades y unidades con PostgreSQL propio y autorización por propietario.
+- `apps/usuarios`: perfiles e identidad Auth0 con FastAPI y PostgreSQL propio.
+- `apps/arrendamientos`: invitaciones y ciclo contractual con PostgreSQL propio.
+- `apps/finanzas`: garantías, cuotas y pagos con PostgreSQL propio.
 
-El objetivo de cinco microservicios, API Gateway, diversidad con FastAPI y frontend Next.js integrado sigue en construcción. La auditoría y el siguiente bloque están en [docs/UNIDAD_2_ARQUITECTURA.md](docs/UNIDAD_2_ARQUITECTURA.md).
+`apps/api-gateway` es la entrada pública de las APIs y `apps/frontend` ofrece la interfaz Next.js. El navegador no conoce direcciones internas: usa el BFF del frontend, que obtiene el access token de la sesión Auth0 HttpOnly y llama exclusivamente al Gateway.
 
 Backend académico para propiedades, invitaciones, ciclo contractual, garantías, cuotas, pagos y liquidaciones, construido con Node.js, Express, PostgreSQL, Prisma, DDD y arquitectura de cebolla.
 
@@ -80,6 +83,27 @@ npm test
 npm run test:unit
 npm run test:integration
 npm run test:api
+npm run test:frontend
+npm run build:frontend
 ```
 
 La prueba de integración usa la base configurada en `DATABASE_URL`, crea registros aislados y los elimina al finalizar. La colección está en `postman/Rentify.postman_collection.json`.
+
+## Frontend de Unidad 2
+
+La interfaz está disponible en `http://localhost:3005` al iniciar Compose. Antes de una demostración real configure una aplicación web regular de Auth0 con:
+
+- callback: `http://localhost:3005/auth/callback`;
+- logout: `http://localhost:3005`;
+- origen web: `http://localhost:3005`;
+- audience de la API configurado también en `AUTH0_AUDIENCE` del Gateway.
+
+Defina `AUTH0_DOMAIN` (URL HTTPS completa), `AUTH0_CLIENT_ID`, `AUTH0_CLIENT_SECRET` y un `AUTH0_SECRET` aleatorio de al menos 32 bytes en el entorno. Los valores predeterminados de Compose son marcadores locales y no autentican contra un tenant real. Consulte [apps/frontend/README.md](apps/frontend/README.md) para el recorrido funcional, las evidencias y la prueba de caída/recuperación.
+
+```powershell
+docker compose config --quiet
+docker compose up -d --build --wait
+Start-Process http://localhost:3005
+```
+
+La demostración de invitaciones requiere dos cuentas Auth0: el arrendador copia el UUID mostrado en el perfil del arrendatario, crea la invitación y el arrendatario la acepta en una segunda sesión. No existe fallback silencioso al monolito.

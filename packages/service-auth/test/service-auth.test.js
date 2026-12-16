@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { crearCabecerasContexto, crearMiddlewareContextoInterno } from '../src/index.js';
 import vector from './fixtures/context-v1.json' with { type: 'json' };
@@ -40,6 +41,18 @@ test('firma el sujeto externo opcional de forma retrocompatible', () => {
   const req = { method: 'GET', originalUrl: path, get: (nombre) => headers[nombre] };
   crearMiddlewareContextoInterno({ secret, reloj: () => timestamp })(req, {}, () => {});
   assert.equal(req.usuario.identidadExterna, 'auth0|synthetic-user');
+});
+
+test('firma correo verificado opcional y rechaza su manipulación', () => {
+  const path = '/api/v1/usuarios/me', timestamp = Date.now(), nonce = randomUUID();
+  const headers = crearCabecerasContexto({ secret, method: 'GET', path, userId, capabilities: ['ARRENDATARIO'], timestamp,
+    externalSubject: 'auth0|correo', nonce, verifiedEmail: 'Tenant@Example.test' });
+  let usuario; const req = { method: 'GET', originalUrl: path, get: nombre => headers[nombre] };
+  crearMiddlewareContextoInterno({ secret, reloj: () => timestamp })(req, { status: () => ({ json: () => assert.fail() }) }, () => { usuario = req.usuario; });
+  assert.equal(usuario.correoVerificado, 'tenant@example.test');
+  headers['x-rentify-verified-email'] = 'attacker@example.test';
+  let status; crearMiddlewareContextoInterno({ secret, reloj: () => timestamp })({ method: 'GET', originalUrl: path, get: nombre => headers[nombre] }, { status: code => { status = code; return { json() {} }; } }, () => assert.fail());
+  assert.equal(status, 401);
 });
 
 test('produce el vector de interoperabilidad Node.js/Python', () => {

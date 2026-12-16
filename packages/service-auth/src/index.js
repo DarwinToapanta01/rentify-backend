@@ -9,10 +9,18 @@ function normalizarCapacidades(capacidades) {
   return valores;
 }
 
-function contenidoFirma({ method, path, userId, capabilities, timestamp, externalSubject, nonce }) {
+function normalizarCorreo(correo) {
+  if (correo === undefined) return undefined;
+  const valor = String(correo).trim().toLowerCase();
+  if (!valor || valor.length > 254 || /[\r\n]/.test(valor) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(valor)) throw new Error('CORREO_VERIFICADO_INVALIDO');
+  return valor;
+}
+
+function contenidoFirma({ method, path, userId, capabilities, timestamp, externalSubject, nonce, verifiedEmail }) {
   const campos = [String(method).toUpperCase(), path, userId, normalizarCapacidades(capabilities).join(','), String(timestamp)];
   if (externalSubject !== undefined) campos.push(String(externalSubject));
   if (nonce !== undefined) campos.push(String(nonce));
+  if (verifiedEmail !== undefined) campos.push(normalizarCorreo(verifiedEmail));
   return campos.join('\n');
 }
 
@@ -21,15 +29,17 @@ export function crearFirmaContexto({ secret, ...contexto }) {
   return createHmac('sha256', secret).update(contenidoFirma(contexto)).digest('hex');
 }
 
-export function crearCabecerasContexto({ secret, method, path, userId, capabilities, timestamp = Date.now(), externalSubject, nonce }) {
+export function crearCabecerasContexto({ secret, method, path, userId, capabilities, timestamp = Date.now(), externalSubject, nonce, verifiedEmail }) {
   const capacidades = normalizarCapacidades(capabilities);
+  const correo = normalizarCorreo(verifiedEmail);
   return {
     'x-rentify-user-id': userId,
     'x-rentify-capabilities': capacidades.join(','),
     'x-rentify-context-timestamp': String(timestamp),
     ...(externalSubject === undefined ? {} : { 'x-rentify-external-subject': externalSubject }),
     ...(nonce === undefined ? {} : { 'x-rentify-context-nonce': nonce }),
-    'x-rentify-context-signature': crearFirmaContexto({ secret, method, path, userId, capabilities: capacidades, timestamp, externalSubject, nonce })
+    ...(correo === undefined ? {} : { 'x-rentify-verified-email': correo }),
+    'x-rentify-context-signature': crearFirmaContexto({ secret, method, path, userId, capabilities: capacidades, timestamp, externalSubject, nonce, verifiedEmail: correo })
   };
 }
 
@@ -44,20 +54,23 @@ export function crearMiddlewareContextoInterno({ secret, maxAgeMs = 60_000, relo
       const signature = req.get('x-rentify-context-signature');
       const externalSubject = req.get('x-rentify-external-subject');
       const nonce = req.get('x-rentify-context-nonce');
+      const verifiedEmail = req.get('x-rentify-verified-email');
       const timestamp = Number(timestampTexto);
       if (!UUID.test(userId ?? '') || !Number.isSafeInteger(timestamp) || Math.abs(reloj() - timestamp) > maxAgeMs ||
           !/^[0-9a-f]{64}$/i.test(signature ?? '') || (externalSubject !== undefined && (!externalSubject || externalSubject.length > 255 || /[\r\n]/.test(externalSubject))) ||
           (nonce !== undefined && !/^[0-9a-f-]{36}$/i.test(nonce))) throw new Error('CONTEXTO_INTERNO_INVALIDO');
       const capacidades = normalizarCapacidades(capabilities);
+      const correoVerificado = normalizarCorreo(verifiedEmail);
       const esperada = crearFirmaContexto({ secret, method: req.method, path: req.originalUrl,
-        userId, capabilities: capacidades, timestamp, externalSubject, nonce });
+        userId, capabilities: capacidades, timestamp, externalSubject, nonce, verifiedEmail: correoVerificado });
       if (!timingSafeEqual(Buffer.from(signature, 'hex'), Buffer.from(esperada, 'hex'))) throw new Error('FIRMA_INTERNA_INVALIDA');
       if (nonce !== undefined) {
         for (const [valor, vence] of nonces) if (vence < reloj()) nonces.delete(valor);
         if (nonces.has(nonce)) throw new Error('CONTEXTO_REPETIDO');
         nonces.set(nonce, reloj() + maxAgeMs);
       }
-      req.usuario = { id: userId, capacidades, ...(externalSubject === undefined ? {} : { identidadExterna: externalSubject }) };
+      req.usuario = { id: userId, capacidades, ...(externalSubject === undefined ? {} : { identidadExterna: externalSubject }),
+        ...(correoVerificado === undefined ? {} : { correoVerificado }) };
       next();
     } catch {
       res.status(401).json({ exito: false, codigo: 'CONTEXTO_INTERNO_INVALIDO', mensaje: 'Contexto de identidad ausente o inválido.' });

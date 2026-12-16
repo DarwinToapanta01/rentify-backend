@@ -2,7 +2,7 @@ import express from 'express';
 import helmet from 'helmet';
 import { crearCabecerasContexto } from '@rentify/service-auth';
 import { randomUUID } from 'node:crypto';
-import { capacidadesDesdeClaims, uuidIdentidad } from './identidad.js';
+import { capacidadesDesdeClaims, correoVerificadoDesdeClaims, uuidIdentidad } from './identidad.js';
 
 const bearer = (req) => /^Bearer\s+([^\s]+)$/i.exec(req.get('authorization') ?? '')?.[1];
 
@@ -26,7 +26,7 @@ export function crearApp({ verificador, fetchImpl = fetch, config }) {
       if (!prefijo) return res.status(404).json({ exito: false, codigo: 'RUTA_NO_ENCONTRADA', mensaje: 'Ruta no encontrada.' });
       const base = prefijo === '/usuarios' ? config.usuariosUrl : prefijo === '/propiedades' ? config.propiedadesUrl : prefijo === '/arrendamientos' ? config.arrendamientosUrl : config.finanzasUrl;
       const path = req.originalUrl;
-      const headers = { ...crearCabecerasContexto({ secret: config.internalSecret, method: req.method, path, userId: uuidIdentidad(claims.sub, config.identityNamespace), capabilities: capacidades, externalSubject: claims.sub, nonce: randomUUID() }), accept: 'application/json' };
+      const headers = { ...crearCabecerasContexto({ secret: config.internalSecret, method: req.method, path, userId: uuidIdentidad(claims.sub, config.identityNamespace), capabilities: capacidades, externalSubject: claims.sub, nonce: randomUUID(), verifiedEmail: prefijo === '/usuarios' ? correoVerificadoDesdeClaims(claims, config.claimsNamespace) : undefined }), accept: 'application/json' };
       if (req.get('content-type')) headers['content-type'] = req.get('content-type');
       const controller = new AbortController(); const timeout = setTimeout(() => controller.abort(), config.timeoutMs);
       try {

@@ -41,3 +41,13 @@ test('separa rutas de Arrendamientos y Finanzas sin fallback', async (t) => {
   for(const path of ['/api/v1/contratos/00000000-0000-4000-8000-000000000001','/api/v1/invitaciones','/api/v1/contratos/00000000-0000-4000-8000-000000000001/cuotas','/api/v1/pagos/00000000-0000-4000-8000-000000000001/aprobar']) await fetch(base+path,{headers:{authorization:'Bearer ok'}});
   assert.deepEqual(urls.map(x=>new URL(x).host),['arrendamientos:3003','arrendamientos:3003','finanzas:3004','finanzas:3004']);
 });
+
+test('propaga correo verificado firmado únicamente a Usuarios', async (t) => {
+  const cabeceras=[]; const fetchImpl=async(_url,options)=>{cabeceras.push(options.headers);return new Response('{}',{headers:{'content-type':'application/json'}});};
+  const claims={ verificar:async()=>({sub:'auth0|email','https://rentify.app/roles':['ARRENDADOR'],'https://rentify.app/email':'tenant@example.test','https://rentify.app/email_verified':true}) };
+  const server=await servidor(crearApp({verificador:claims,fetchImpl,config}));t.after(()=>server.close());const base=`http://127.0.0.1:${server.address().port}`;
+  await fetch(`${base}/api/v1/usuarios/me`,{headers:{authorization:'Bearer ok'}});
+  await fetch(`${base}/api/v1/propiedades`,{headers:{authorization:'Bearer ok'}});
+  assert.equal(cabeceras[0]['x-rentify-verified-email'],'tenant@example.test');
+  assert.equal(cabeceras[1]['x-rentify-verified-email'],undefined);
+});

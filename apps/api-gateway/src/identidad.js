@@ -15,3 +15,12 @@ export function capacidadesDesdeClaims(payload, namespace = 'https://rentify.app
   const candidatas = [payload[`${base}/capabilities`], payload[`${base}/roles`], payload.permissions].flatMap((valor) => Array.isArray(valor) ? valor : []);
   return [...new Set(candidatas.map((x) => String(x).toUpperCase()).filter((x) => x === 'ARRENDADOR' || x === 'ARRENDATARIO'))].sort();
 }
+
+export function correoVerificadoDesdeClaims(payload, namespace = 'https://rentify.app') {
+  const base = namespace.replace(/\/$/, '');
+  if (payload[`${base}/email_verified`] !== true) return undefined;
+  const correo = payload[`${base}/email`];
+  if (typeof correo !== 'string') return undefined;
+  const normalizado = correo.trim().toLowerCase();
+  return normalizado.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizado) ? normalizado : undefined;
+}

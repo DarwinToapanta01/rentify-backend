@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
-import { Building2, CircleDollarSign, FileKey2, Home, LogOut, Menu, UserRound } from 'lucide-react';
+import { Building2, CircleDollarSign, FileKey2, Home, LogOut, Menu, UserRound, X } from 'lucide-react';
 import { api, mensajeError } from '@/lib/api-client.js';
 import { experiencia, seccionesPorPerfil } from '@/lib/roles.js';
 import Overview from './Overview.jsx';
@@ -11,24 +11,25 @@ import Finance from './Finance.jsx';
 import { ErrorBox, Loading } from './ui.jsx';
 import { ToastProvider } from './ToastProvider.jsx';
 
-const definiciones = {
-  inicio: ['Inicio', Home], perfil: ['Mi perfil', UserRound], propiedades: ['Propiedades', Building2],
-  arrendamientos: ['Arrendamientos', FileKey2], finanzas: ['Finanzas', CircleDollarSign]
-};
-
-export default function Dashboard({ user }) {
-  const [perfil, setPerfil] = useState(null), [error, setError] = useState(''), [active, setActive] = useState('inicio'), [open, setOpen] = useState(false);
-  const cargar = () => { setError(''); api('usuarios/me').then(setPerfil).catch(e => setError(mensajeError(e))); };
-  useEffect(cargar, []);
-  const rol = perfil ? experiencia(perfil) : null;
-  const ids = useMemo(() => perfil ? seccionesPorPerfil(perfil) : [], [perfil]);
-  const items = ids.map(id => [id, id === 'arrendamientos' && rol === 'ARRENDATARIO' ? 'Mis invitaciones y contratos' : id === 'finanzas' && rol === 'ARRENDATARIO' ? 'Mis pagos y cuotas' : definiciones[id][0], definiciones[id][1]]);
-  useEffect(() => { if (perfil && !ids.includes(active)) setActive('inicio'); }, [perfil, ids, active]);
-  if (!perfil && !error) return <Loading/>;
-  if (!perfil) return <main className="max-w-xl mx-auto p-8"><ErrorBox error={error} retry={cargar}/></main>;
-  const section = { inicio:<Overview go={setActive} perfil={perfil}/>, perfil:<Profile initial={perfil} onChange={setPerfil}/>, propiedades:<Properties/>, arrendamientos:<Leases perfil={perfil}/>, finanzas:<Finance perfil={perfil}/> }[active];
-  return <ToastProvider><div className="min-h-screen bg-[#090d0c] lg:grid lg:grid-cols-[260px_1fr]">
-    <aside className={`${open?'block':'hidden'} lg:block fixed lg:sticky inset-y-0 left-0 z-40 w-[260px] border-r border-[#25332e] bg-[#0c1210] p-5`}><div className="flex gap-3 items-center text-emerald-400 font-black text-xl px-2 mb-9"><Building2/> RENTIFY</div><nav className="space-y-1" aria-label="Navegación principal">{items.map(([id,label,Icon])=><button key={id} onClick={()=>{setActive(id);setOpen(false)}} aria-current={active===id?'page':undefined} className={`w-full flex items-center gap-3 px-3 py-3 rounded-xl text-left font-bold ${active===id?'bg-emerald-400 text-[#06120d]':'text-slate-400 hover:bg-[#17211e] hover:text-white'}`}><Icon size={19}/>{label}</button>)}</nav><div className="absolute bottom-5 left-5 right-5 border-t border-[#25332e] pt-5"><div className="flex items-center gap-3 mb-4">{user.picture?<img className="w-9 h-9 rounded-full bg-slate-800" src={user.picture} alt=""/>:<div className="w-9 h-9 rounded-full bg-emerald-400 text-[#06120d] grid place-items-center font-black">R</div>}<div className="min-w-0"><p className="text-sm font-bold truncate">{user.name||'Usuario Rentify'}</p><p className="text-xs text-slate-500 truncate">{user.email}</p><span className="text-[.65rem] text-emerald-300">{rol}</span></div></div><a href="/auth/logout" className="btn btn-secondary w-full"><LogOut size={16}/>Cerrar sesión</a></div></aside>
-    {open&&<button aria-label="Cerrar menú" className="fixed inset-0 bg-black/60 z-30 lg:hidden" onClick={()=>setOpen(false)}/>}<main className="min-w-0"><header className="h-16 border-b border-[#25332e] flex items-center justify-between px-5 lg:px-8 bg-[#0b100f]/90 sticky top-0 z-20 backdrop-blur"><button aria-label="Abrir menú" className="lg:hidden" onClick={()=>setOpen(true)}><Menu/></button><p className="font-black">{items.find(x=>x[0]===active)?.[1]}</p><span className="status">{rol}</span></header><div className="p-4 lg:p-8 max-w-[1500px] mx-auto">{section}</div></main>
+const definiciones={inicio:['Inicio',Home],perfil:['Mi perfil',UserRound],propiedades:['Propiedades',Building2],arrendamientos:['Arrendamientos',FileKey2],finanzas:['Finanzas',CircleDollarSign]};
+export default function Dashboard({user}){
+  const[perfil,setPerfil]=useState(null),[error,setError]=useState(''),[active,setActive]=useState('inicio'),[open,setOpen]=useState(false);
+  const cargar=()=>{setError('');api('usuarios/me').then(setPerfil).catch(e=>setError(mensajeError(e)));};
+  useEffect(cargar,[]);
+  const rol=perfil?experiencia(perfil):null,ids=useMemo(()=>perfil?seccionesPorPerfil(perfil):[],[perfil]);
+  const items=ids.map(id=>[id,id==='arrendamientos'&&rol==='ARRENDATARIO'?'Mis arrendamientos':id==='finanzas'&&rol==='ARRENDATARIO'?'Mis finanzas':definiciones[id][0],definiciones[id][1]]);
+  useEffect(()=>{if(perfil&&!ids.includes(active))setActive('inicio');},[perfil,ids,active]);
+  if(!perfil&&!error)return <div className="min-h-screen bg-slate-50"><Loading/></div>;
+  if(!perfil)return <main className="max-w-xl mx-auto p-8"><ErrorBox error={error} retry={cargar}/></main>;
+  const section={inicio:<Overview go={setActive} perfil={perfil}/>,perfil:<Profile initial={perfil} onChange={setPerfil}/>,propiedades:<Properties/>,arrendamientos:<Leases perfil={perfil}/>,finanzas:<Finance perfil={perfil}/>}[active];
+  const avatar=user.picture?<img className="w-10 h-10 rounded-full object-cover ring-2 ring-white shadow-sm" src={user.picture} alt=""/>:<div className="w-10 h-10 rounded-full bg-emerald-100 text-emerald-800 grid place-items-center font-extrabold">{(user.name||'R')[0].toUpperCase()}</div>;
+  return <ToastProvider><div className="min-h-screen bg-slate-50 lg:grid lg:grid-cols-[272px_minmax(0,1fr)]">
+    <aside className={`${open?'translate-x-0':'-translate-x-full'} lg:translate-x-0 fixed lg:sticky inset-y-0 left-0 z-40 w-[272px] h-screen bg-[#172027] text-white transition-transform duration-200 flex flex-col`}>
+      <div className="h-20 flex items-center justify-between px-6 border-b border-white/10"><div className="flex gap-3 items-center"><span className="grid place-items-center w-10 h-10 rounded-xl bg-emerald-500 text-white shadow-lg shadow-emerald-950/20"><Building2 size={22}/></span><div><p className="font-black text-xl tracking-tight">Rentify</p><p className="text-[.67rem] uppercase tracking-[.15em] text-slate-400">Property management</p></div></div><button className="lg:hidden text-slate-400" aria-label="Cerrar menú" onClick={()=>setOpen(false)}><X/></button></div>
+      <nav className="sidebar-scroll flex-1 overflow-y-auto px-4 py-6 space-y-1.5" aria-label="Navegación principal"><p className="px-3 mb-3 text-[.66rem] font-bold uppercase tracking-[.15em] text-slate-500">Menú principal</p>{items.map(([id,label,Icon])=><button key={id} onClick={()=>{setActive(id);setOpen(false);}} aria-current={active===id?'page':undefined} className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-left text-sm font-semibold transition ${active===id?'bg-[#047857] text-white shadow-lg shadow-black/10':'text-slate-300 hover:bg-white/5 hover:text-white'}`}><Icon size={19}/><span>{label}</span></button>)}</nav>
+      <div className="m-4 p-4 rounded-xl border border-white/10 bg-white/[.035]"><p className="text-xs text-slate-400">Sesión activa como</p><p className="font-bold text-sm mt-1 text-white">{rol==='ARRENDADOR'?'Arrendador':'Arrendatario'}</p></div>
+    </aside>
+    {open&&<button aria-label="Cerrar menú" className="fixed inset-0 bg-slate-950/45 z-30 lg:hidden" onClick={()=>setOpen(false)}/>}
+    <main className="min-w-0"><header className="h-20 border-b border-slate-200 flex items-center justify-between px-4 sm:px-6 lg:px-8 bg-white/95 sticky top-0 z-20 backdrop-blur"><div className="flex items-center gap-3"><button className="icon-button lg:hidden" aria-label="Abrir menú" onClick={()=>setOpen(true)}><Menu size={20}/></button><div><p className="text-xs text-slate-400">Panel de gestión</p><p className="font-extrabold text-slate-800">{items.find(x=>x[0]===active)?.[1]}</p></div></div><div className="flex items-center gap-3 sm:gap-4">{avatar}<div className="hidden sm:block text-right"><p className="text-sm font-bold text-slate-800 max-w-48 truncate">{user.name||'Usuario Rentify'}</p><p className="text-xs text-slate-500 max-w-48 truncate">{user.email}</p></div><a href="/auth/logout" className="icon-button" aria-label="Cerrar sesión" title="Cerrar sesión"><LogOut size={18}/></a></div></header><div className="p-4 sm:p-6 lg:p-8 max-w-[1480px] mx-auto">{section}</div></main>
   </div></ToastProvider>;
 }

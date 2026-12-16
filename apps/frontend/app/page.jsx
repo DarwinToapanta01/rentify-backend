@@ -1,18 +1,14 @@
 import { auth0 } from '@/lib/auth0.js';
 import Dashboard from '@/components/Dashboard.jsx';
-import { Building2, ShieldCheck } from 'lucide-react';
-
-export const dynamic = 'force-dynamic';
-
-export default async function Home() {
-  const session = await auth0.getSession();
-  if (!session) return <main className="min-h-screen grid lg:grid-cols-2">
-    <section className="p-8 lg:p-16 flex flex-col justify-between bg-[#0c1210]">
-      <div className="flex items-center gap-3 text-emerald-400 font-black text-xl"><Building2/> RENTIFY</div>
-      <div className="max-w-xl py-20"><p className="text-emerald-400 font-bold tracking-widest text-sm">ARQUITECTURA DISTRIBUIDA</p><h1 className="text-5xl lg:text-7xl font-black leading-[1.02] mt-4">Alquileres claros.<br/><span className="text-emerald-400">Operación confiable.</span></h1><p className="text-slate-400 text-lg mt-7 leading-relaxed">Administre propiedades, contratos, cuotas y pagos desde una interfaz conectada exclusivamente al API Gateway de Rentify.</p><a className="btn btn-primary mt-9 text-lg" href="/auth/login?returnTo=/">Iniciar sesión con Auth0</a></div>
-      <p className="text-slate-500 text-sm flex gap-2"><ShieldCheck size={18}/> Autenticación OAuth2/OIDC. Rentify no almacena contraseñas.</p>
-    </section>
-    <section className="hidden lg:grid place-items-center bg-[radial-gradient(circle_at_center,#123d2f_0,#09100e_60%)]"><div className="panel p-10 w-[68%] rotate-[-2deg]"><div className="h-2 w-20 bg-emerald-400 rounded-full mb-8"/><p className="text-slate-400">Estado de plataforma</p><p className="text-3xl font-black mt-2">Cinco dominios.<br/>Una sola experiencia.</p><div className="grid grid-cols-2 gap-3 mt-8">{['Usuarios','Propiedades','Arrendamientos','Finanzas'].map(x=><div key={x} className="bg-[#0e1714] border border-[#294037] rounded-xl p-4"><span className="status">OPERATIVO</span><p className="mt-3 font-bold">{x}</p></div>)}</div></div></section>
+import { ArrowRight, Building2, CheckCircle2, KeyRound, ShieldCheck } from 'lucide-react';
+export const dynamic='force-dynamic';
+export default async function Home(){
+  const session=await auth0.getSession();
+  if(!session)return <main className="min-h-screen bg-slate-50 grid lg:grid-cols-[1.05fr_.95fr]">
+    <section className="p-6 sm:p-10 lg:p-16 flex flex-col min-h-screen"><div className="flex items-center gap-3"><span className="grid place-items-center w-11 h-11 rounded-xl bg-[#047857] text-white shadow-lg shadow-emerald-900/15"><Building2 size={23}/></span><div><p className="font-black text-xl text-slate-900 tracking-tight">Rentify</p><p className="text-[.68rem] uppercase tracking-[.14em] text-slate-400">Property management</p></div></div>
+      <div className="my-auto max-w-2xl py-16"><span className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-extrabold text-emerald-700"><ShieldCheck size={15}/>Gestión segura y centralizada</span><h1 className="text-4xl sm:text-6xl font-black leading-[1.04] tracking-[-.045em] text-slate-900 mt-6">Gestione sus alquileres con <span className="text-[#047857]">claridad.</span></h1><p className="text-slate-500 text-lg mt-6 leading-relaxed max-w-xl">Propiedades, contratos y finanzas en una experiencia sencilla para arrendadores y arrendatarios.</p><a className="btn btn-primary mt-8 text-base px-5" href="/auth/login?returnTo=/">Iniciar sesión con Auth0<ArrowRight size={18}/></a><div className="grid sm:grid-cols-2 gap-3 mt-10 max-w-xl">{['Acceso protegido por Auth0','Información organizada por rol','Seguimiento de contratos','Control de cuotas y pagos'].map(item=><p key={item} className="flex items-center gap-2 text-sm font-semibold text-slate-600"><CheckCircle2 className="text-emerald-600" size={17}/>{item}</p>)}</div></div>
+      <p className="flex gap-2 items-center text-xs text-slate-400"><KeyRound size={15}/>Rentify no almacena su contraseña.</p></section>
+    <section className="hidden lg:flex m-5 ml-0 rounded-[1.75rem] bg-[#172027] relative overflow-hidden items-center justify-center p-12"><div className="relative z-10 w-full max-w-lg"><p className="text-emerald-300 text-sm font-bold">Todo en un solo lugar</p><h2 className="text-white text-4xl font-black tracking-tight mt-3">Una operación inmobiliaria más simple.</h2><div className="grid grid-cols-2 gap-4 mt-10">{[['Propiedades','Inventario organizado'],['Arrendamientos','Ciclos claros'],['Finanzas','Pagos controlados'],['Seguridad','Acceso por roles']].map(([title,text])=><div key={title} className="rounded-2xl border border-white/10 bg-white/[.06] p-5 backdrop-blur"><p className="text-white font-extrabold">{title}</p><p className="text-sm text-slate-400 mt-2">{text}</p></div>)}</div></div><div className="absolute -right-24 -top-24 w-96 h-96 rounded-full bg-emerald-500/15"/><div className="absolute -left-28 -bottom-28 w-80 h-80 rounded-full bg-emerald-400/10"/></section>
   </main>;
-  return <Dashboard user={{ name: session.user.name, email: session.user.email, picture: session.user.picture }} />;
+  return <Dashboard user={{name:session.user.name,email:session.user.email,picture:session.user.picture}}/>;
 }

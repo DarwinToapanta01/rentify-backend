@@ -8,3 +8,5 @@ class PerfilUsuario:
     nombre: str | None = None
     apellido: str | None = None
     celular: str | None = None
+    correo: str | None = None
+    capacidades: tuple[str, ...] = ()

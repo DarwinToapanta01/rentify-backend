@@ -27,12 +27,13 @@ Los secretos son únicamente de servidor; no use el prefijo `NEXT_PUBLIC_`. El a
 
 ## Pantallas y recorrido
 
-- Inicio: estado resumido y accesos a cada dominio.
-- Perfil: consulta y edición de nombre, apellido y celular; expone el UUID necesario para una invitación.
+- Inicio: indicadores reales y acciones rápidas diferentes para arrendador y arrendatario.
+- Perfil: consulta y edición de nombre, apellido y celular.
 - Propiedades: listado y alta de propiedades y unidades persistentes.
-- Arrendamientos: invitaciones, aceptación/rechazo/cancelación, creación y activación de contratos, condiciones, entrega y finalización.
+- Arrendamientos: selección de propiedad y unidad, resolución exacta del arrendatario por correo verificado, confirmación de invitación, aceptación/rechazo/cancelación y ciclo contractual.
 - Finanzas: garantía, cuotas, presentación y aprobación/rechazo de pagos.
-- Notificaciones: explica el flujo RabbitMQ/Inbox/Outbox y el modo demo; no afirma entrega SMTP.
+
+La navegación se deriva de las capacidades firmadas que devuelve Usuarios. Un arrendatario no recibe la administración de Propiedades. Las operaciones muestran notificaciones flotantes accesibles solo después de que la API confirma el resultado.
 
 La UI conserva los códigos `401`, `403` y `503`, muestra un error recuperable y permite reintentar. Las validaciones del cliente mejoran la interacción, pero las APIs mantienen la autoridad sobre reglas de negocio.
 

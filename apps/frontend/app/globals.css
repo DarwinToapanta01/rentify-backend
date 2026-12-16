@@ -18,3 +18,7 @@ table { width:100%; border-collapse:collapse; font-size:.88rem; } th { color:#91
 .status { display:inline-flex; border:1px solid #355047; background:#14251f; color:#6ee7b7; padding:.22rem .55rem; border-radius:999px; font-size:.7rem; font-weight:800; }
 .error { border:1px solid #713838; background:#2b1717; color:#fecaca; padding:.8rem; border-radius:.7rem; }
 .notice { border:1px solid #365047; background:#13231e; color:#b7ead7; padding:.8rem; border-radius:.7rem; }
+.toast { display:flex; align-items:center; gap:.7rem; padding:.85rem 1rem; border-radius:.8rem; border:1px solid; box-shadow:0 18px 50px rgba(0,0,0,.4); font-weight:700; }
+.toast-success { background:#10261e; border-color:#277c5d; color:#a7f3d0; }
+.toast-error { background:#321919; border-color:#854444; color:#fecaca; }
+:focus-visible { outline:3px solid rgba(52,211,153,.75); outline-offset:2px; }

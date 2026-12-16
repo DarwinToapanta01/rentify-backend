@@ -1,3 +1,21 @@
 'use client';
-import { useEffect, useState } from 'react'; import { api, mensajeError } from '@/lib/api-client.js'; import { Card, ErrorBox, Field, Loading, JsonId } from './ui.jsx';
-export default function Profile() { const [data, setData] = useState(null), [error, setError] = useState(''), [saving, setSaving] = useState(false); const load = () => { setError(''); api('usuarios/me').then(setData).catch(e => setError(mensajeError(e))) }; useEffect(load, []); if (!data && !error) return <Loading />; const submit = async e => { e.preventDefault(); setSaving(true); setError(''); const f = new FormData(e.currentTarget); try { setData(await api('usuarios/me', { method: 'PATCH', body: { nombre: f.get('nombre'), apellido: f.get('apellido'), celular: f.get('celular') } })) } catch (x) { setError(mensajeError(x)) } finally { setSaving(false) } }; return <div className="max-w-3xl space-y-5"><div><h1 className="text-3xl font-black">Perfil</h1><p className="text-slate-400">Identidad local asociada de forma segura con Auth0.</p></div>{error && <ErrorBox error={error} retry={load} />} {data && <Card title="Datos personales" subtitle="El correo y las credenciales se administran en Auth0"><form onSubmit={submit} className="grid md:grid-cols-2 gap-4"><Field label="Nombre"><input className="field" name="nombre" required maxLength="100" defaultValue={data.nombre || ''} /></Field><Field label="Apellido"><input className="field" name="apellido" required maxLength="100" defaultValue={data.apellido || ''} /></Field><Field label="Celular"><input className="field" name="celular" required minLength="7" maxLength="30" pattern="[0-9]{10}" defaultValue={data.celular || ''} /></Field><div><span className="label">UUID para invitaciones</span><div className="bg-[#0d1512] rounded-lg p-3 border border-[#293832]"><JsonId value={data.id} /></div></div><div className="md:col-span-2"><button disabled={saving} className="btn btn-primary">{saving ? 'Guardando…' : 'Guardar perfil'}</button></div></form></Card>}</div> }
+import { useState } from 'react';
+import { api, mensajeError } from '@/lib/api-client.js';
+import { Card, ErrorBox, Field } from './ui.jsx';
+import { useToast } from './ToastProvider.jsx';
+
+export default function Profile({ initial, onChange }) {
+  const [data, setData] = useState(initial), [error, setError] = useState(''), [saving, setSaving] = useState(false);
+  const toast = useToast();
+  const submit = async event => {
+    event.preventDefault(); if (saving) return;
+    setSaving(true); setError('');
+    const form = new FormData(event.currentTarget);
+    try {
+      const actualizado = await api('usuarios/me', { method:'PATCH', body:{ nombre:form.get('nombre'), apellido:form.get('apellido'), celular:form.get('celular') } });
+      setData(actualizado); onChange?.(actualizado); toast.success('Perfil guardado correctamente.');
+    } catch (error) { const mensaje=mensajeError(error); setError(mensaje); toast.error(mensaje); }
+    finally { setSaving(false); }
+  };
+  return <div className="max-w-3xl space-y-5"><div><h1 className="text-3xl font-black">Mi perfil</h1><p className="text-slate-400">Actualice sus datos de contacto.</p></div>{error&&<ErrorBox error={error}/>}<Card title="Datos personales" subtitle="El correo y las credenciales se administran en Auth0"><form onSubmit={submit} className="grid md:grid-cols-2 gap-4"><Field label="Nombre"><input className="field" name="nombre" required maxLength="100" defaultValue={data.nombre||''}/></Field><Field label="Apellido"><input className="field" name="apellido" required maxLength="100" defaultValue={data.apellido||''}/></Field><Field label="Celular"><input className="field" name="celular" required minLength="10" maxLength="10" inputMode="numeric" pattern="[0-9]{10}" title="Ingrese exactamente 10 dígitos" defaultValue={data.celular||''}/></Field><div className="md:col-span-2"><button disabled={saving} className="btn btn-primary">{saving?'Guardando…':'Guardar perfil'}</button></div></form></Card></div>;
+}

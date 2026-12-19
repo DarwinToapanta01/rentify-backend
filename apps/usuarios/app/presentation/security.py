@@ -3,7 +3,7 @@ from collections import OrderedDict
 from dataclasses import dataclass
 from fastapi import HTTPException, Request
 
-VALID_CAPABILITIES = {"ARRENDADOR", "ARRENDATARIO"}
+VALID_CAPABILITIES = {"ARRENDADOR", "ARRENDATARIO", "ONBOARDING"}
 
 @dataclass(frozen=True)
 class IdentidadInterna:
@@ -25,6 +25,7 @@ class VerificadorContexto:
             capabilities = tuple(sorted(set(filter(None, headers["x-rentify-capabilities"].split(",")))))
             timestamp = int(headers["x-rentify-context-timestamp"]); signature = headers["x-rentify-context-signature"]; nonce = headers["x-rentify-context-nonce"]
             if not capabilities or not set(capabilities) <= VALID_CAPABILITIES or abs(self.clock() - timestamp) > self.max_age_ms: raise ValueError()
+            if 'ONBOARDING' in capabilities and (capabilities != ('ONBOARDING',) or request.method != 'POST' or request.url.path != '/api/v1/usuarios/onboarding' or request.url.query): raise ValueError()
             if user_id != uuid.uuid5(self.namespace, subject) or len(subject) > 255 or "\r" in subject or "\n" in subject: raise ValueError()
             if verified_email is not None:
                 verified_email = verified_email.strip().lower()

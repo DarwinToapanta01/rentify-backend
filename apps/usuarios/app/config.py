@@ -6,4 +6,9 @@ class Settings(BaseSettings):
     identity_uuid_namespace: str
     internal_identity_max_age_ms: int = 60_000
     contractual_profile_key: str | None = None
+    auth0_domain: str | None = None
+    auth0_management_client_id: str | None = None
+    auth0_management_client_secret: str | None = None
+    auth0_role_arrendador_id: str | None = None
+    auth0_role_arrendatario_id: str | None = None
     model_config = SettingsConfigDict(env_file=None, extra="ignore")

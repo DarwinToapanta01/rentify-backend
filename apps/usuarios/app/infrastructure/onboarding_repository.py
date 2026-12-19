@@ -1,5 +1,5 @@
 from uuid import uuid4
-from sqlalchemy import select
+from sqlalchemy import select, update, func
 from sqlalchemy.dialects.postgresql import insert
 from app.infrastructure.models import ReservaOnboardingModel
 
@@ -22,3 +22,10 @@ class RepositorioOnboarding:
             if reserva.rol != rol:
                 raise ConflictoRol('La selección inicial ya está reservada')
             return {'rol':reserva.rol, 'estado':reserva.estado, 'operacion_id':str(reserva.operacion_id)}
+
+    def marcar(self, subject, rol, estado):
+        if estado not in ('CONFIRMADO', 'ERROR_REINTENTABLE'): raise ValueError('Estado inválido')
+        with self.sesiones.begin() as sesion:
+            stmt = update(ReservaOnboardingModel).where(ReservaOnboardingModel.identidad_externa == subject, ReservaOnboardingModel.rol == rol)
+            if estado == 'ERROR_REINTENTABLE': stmt = stmt.where(ReservaOnboardingModel.estado != 'CONFIRMADO')
+            sesion.execute(stmt.values(estado=estado, actualizado_en=func.now()))

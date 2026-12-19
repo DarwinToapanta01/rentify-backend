@@ -36,6 +36,16 @@ def test_rechaza_cabeceras_del_navegador_sin_firma():
     def protected(identity=Depends(verifier)): return {"ok": True}
     assert TestClient(app).get("/protected", headers={"x-rentify-user-id": str(uuid.uuid4())}).status_code == 401
 
+def test_contexto_onboarding_no_autoriza_otras_rutas():
+    app = FastAPI(); verifier = VerificadorContexto(SECRET, str(NAMESPACE))
+    @app.post('/api/v1/usuarios/onboarding')
+    def onboarding(identity=Depends(verifier)): return {'ok':True}
+    @app.post('/protected')
+    def protected(identity=Depends(verifier)): return {'ok':True}
+    client = TestClient(app)
+    assert client.post('/api/v1/usuarios/onboarding', headers=headers(method='POST', path='/api/v1/usuarios/onboarding', capabilities=('ONBOARDING',))).status_code == 200
+    assert client.post('/protected', headers=headers(method='POST', path='/protected', capabilities=('ONBOARDING',))).status_code == 401
+
 def test_verifica_correo_confirmado_dentro_de_la_firma():
     app = FastAPI(); verifier = VerificadorContexto(SECRET, str(NAMESPACE))
     @app.get("/protected")

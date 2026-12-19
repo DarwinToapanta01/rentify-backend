@@ -10,6 +10,15 @@ from app.infrastructure.repository import RepositorioUsuariosSqlAlchemy, Identif
 from app.presentation.schemas import ArrendatarioRespuesta, PerfilActualizar, PerfilRespuesta, ResolverArrendatario, PerfilContractualActualizar, PerfilContractualRespuesta
 from app.infrastructure.contractual_crypto import CifradoNoDisponible
 from app.presentation.security import IdentidadInterna, VerificadorContexto
+from app.infrastructure.onboarding_repository import RepositorioOnboarding, ConflictoRol
+from app.infrastructure.auth0_management import Auth0Management, ManagementNoDisponible
+from app.application.onboarding import Onboarding
+from pydantic import BaseModel, ConfigDict
+from typing import Literal
+
+class SeleccionOnboarding(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    rol: Literal['ARRENDADOR', 'ARRENDATARIO']
 
 class LimitadorResoluciones:
     def __init__(self, maximo=20, ventana_segundos=60): self.maximo, self.ventana, self.intentos = maximo, ventana_segundos, defaultdict(deque)
@@ -19,11 +28,12 @@ class LimitadorResoluciones:
         if len(historial) >= self.maximo: raise HTTPException(status_code=429, detail={"codigo": "LIMITE_BUSQUEDA", "mensaje": "Espere antes de realizar otra búsqueda."})
         historial.append(ahora)
 
-def crear_app(settings: Settings | None = None, servicio=None, readiness=None):
+def crear_app(settings: Settings | None = None, servicio=None, readiness=None, onboarding=None):
     settings = settings or Settings()
     if servicio is None:
         engine, sesiones = crear_sesiones(settings.database_url)
         servicio = GestionarPerfil(RepositorioUsuariosSqlAlchemy(sesiones))
+        onboarding = onboarding or Onboarding(RepositorioOnboarding(sesiones), Auth0Management(settings.auth0_domain, settings.auth0_management_client_id, settings.auth0_management_client_secret, settings.auth0_role_arrendador_id, settings.auth0_role_arrendatario_id))
         def comprobar_base():
             with engine.connect() as conexion: conexion.execute(text("SELECT 1"))
         readiness = readiness or comprobar_base
@@ -34,6 +44,15 @@ def crear_app(settings: Settings | None = None, servicio=None, readiness=None):
     def health():
         try: readiness and readiness(); return {"status": "ok", "service": "usuarios"}
         except Exception: raise HTTPException(status_code=503, detail="database unavailable")
+    @app.post('/api/v1/usuarios/onboarding')
+    def registrar_onboarding(datos: SeleccionOnboarding, identidad: IdentidadInterna = Depends(verificar)):
+        if onboarding is None: raise HTTPException(status_code=503, detail={'codigo':'ONBOARDING_NO_DISPONIBLE'})
+        try:
+            return {'exito':True, 'datos':onboarding.registrar(identidad.identidad_externa, datos.rol)}
+        except ConflictoRol:
+            raise HTTPException(status_code=409, detail={'codigo':'ROL_EN_CONFLICTO', 'mensaje':'Ya existe una selección incompatible.'})
+        except ManagementNoDisponible:
+            raise HTTPException(status_code=503, detail={'codigo':'AUTH0_NO_DISPONIBLE', 'mensaje':'No se pudo confirmar el rol; intente nuevamente.'})
     @app.get("/api/v1/usuarios/me", response_model=PerfilRespuesta)
     def obtener(identidad: IdentidadInterna = Depends(verificar)):
         return asdict(servicio.obtener(identidad.id, identidad.identidad_externa, identidad.correo_verificado, identidad.capacidades))

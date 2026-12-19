@@ -12,6 +12,7 @@ export function cargarConfiguracion(env = process.env) {
   return Object.freeze({
     serviceName: 'rentify-propiedades', version: '0.1.0',
     port: entero('PORT', env.PORT ?? 3002, { minimo: 0, maximo: 65535 }),
+    contractServiceSecret: env.CONTRACT_SERVICE_SECRET,
     identity: { secret, maxAgeMs: entero('INTERNAL_IDENTITY_MAX_AGE_MS', env.INTERNAL_IDENTITY_MAX_AGE_MS ?? 60_000,
       { minimo: 1000, maximo: 300_000 }) }
   });

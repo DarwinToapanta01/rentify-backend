@@ -45,3 +45,27 @@ def test_api_autorizacion_validacion_y_mascara():
     assert 'TEST123456' not in response.text
     assert client.patch(PATH, headers=headers(method='PATCH', path=PATH), json={'tipo_documento':'INVALIDO'}).status_code == 422
     assert client.patch(PATH, headers=headers(method='PATCH', path=PATH), json={'usuario_id':str(uuid.uuid4())}).status_code == 422
+
+
+def test_snapshot_contractual_exige_identidad_de_servicio():
+    import hashlib, hmac, time
+    secret = 'test-only-service-secret-for-contracts'
+    user_id = uuid.uuid4()
+    path = f'/interno/v1/usuarios/{user_id}/snapshot-contractual'
+    class ServicioSnapshot(Servicio):
+        def snapshot_contractual(self, usuario_id, key):
+            assert usuario_id == user_id
+            return {'nombre': 'Ana', 'apellido': 'Prueba', 'tipoDocumento': 'PASAPORTE', 'numeroIdentificacion': 'TEST-123'}
+    client = TestClient(crear_app(Settings(contract_service_secret=secret), ServicioSnapshot(), lambda: True))
+    assert client.get(path).status_code == 401
+    assert client.get(path, headers=headers(path=path)).status_code == 401
+    timestamp, nonce = str(int(time.time() * 1000)), str(uuid.uuid4())
+    canonical = '\n'.join(('arrendamientos', 'GET', path, timestamp, nonce))
+    signed = {'x-rentify-service': 'arrendamientos', 'x-rentify-service-timestamp': timestamp, 'x-rentify-service-nonce': nonce,
+              'x-rentify-service-signature': hmac.new(secret.encode(), canonical.encode(), hashlib.sha256).hexdigest()}
+    assert client.get(path.replace(str(user_id), str(uuid.uuid4())), headers=signed).status_code == 401
+    response = client.get(path, headers=signed)
+    assert response.status_code == 200
+    assert response.json()['datos']['numeroIdentificacion'] == 'TEST-123'
+    assert response.headers['cache-control'] == 'private, no-store'
+    assert client.get(path, headers=signed).status_code == 401

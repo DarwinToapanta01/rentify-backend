@@ -43,3 +43,30 @@ class VerificadorContexto:
             return IdentidadInterna(user_id, capabilities, subject, verified_email)
         except (KeyError, ValueError, TypeError):
             raise HTTPException(status_code=401, detail={"codigo": "CONTEXTO_INTERNO_INVALIDO", "mensaje": "Contexto interno ausente, inválido o repetido."})
+
+class VerificadorServicio:
+    def __init__(self, secret, max_age_ms=60000, clock=lambda: int(time.time() * 1000)):
+        self.secret, self.max_age_ms, self.clock = secret, max_age_ms, clock
+        self.nonces = {}
+
+    async def __call__(self, request: Request):
+        try:
+            headers = request.headers
+            timestamp = int(headers['x-rentify-service-timestamp'])
+            nonce = headers['x-rentify-service-nonce']
+            now = self.clock()
+            if not self.secret or len(self.secret) < 32 or request.method != 'GET' or headers['x-rentify-service'] != 'arrendamientos' or abs(now - timestamp) > self.max_age_ms:
+                raise ValueError()
+            if str(uuid.UUID(nonce)) != nonce:
+                raise ValueError()
+            path = request.url.path + ('?' + request.url.query if request.url.query else '')
+            canonical = '\n'.join(('arrendamientos', 'GET', path, str(timestamp), nonce))
+            expected = hmac.new(self.secret.encode(), canonical.encode(), hashlib.sha256).hexdigest()
+            if not hmac.compare_digest(headers['x-rentify-service-signature'], expected):
+                raise ValueError()
+            self.nonces = {value: expires for value, expires in self.nonces.items() if expires >= now}
+            if nonce in self.nonces:
+                raise ValueError()
+            self.nonces[nonce] = timestamp + self.max_age_ms
+        except (KeyError, ValueError, TypeError):
+            raise HTTPException(status_code=401, detail={'codigo': 'SERVICIO_NO_AUTORIZADO'})

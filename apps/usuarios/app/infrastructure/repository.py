@@ -67,3 +67,14 @@ class RepositorioUsuariosSqlAlchemy:
                              actualizado_en=perfil.actualizado_en,
                              completo=bool(all(resultado.values()) and identificacion_valida(perfil.tipo_documento, perfil.pais_emisor, numero)))
             return resultado
+
+    def snapshot_contractual(self, usuario_id, key):
+        with self.sesiones() as sesion:
+            usuario = sesion.get(UsuarioModel, usuario_id)
+            perfil = sesion.get(PerfilContractualModel, usuario_id)
+            if usuario is None or perfil is None:
+                return None
+            numero = descifrar_identificacion(perfil.numero_documento_cifrado, usuario_id, key) if perfil.numero_documento_cifrado else None
+            if numero and not identificacion_valida(perfil.tipo_documento, perfil.pais_emisor, numero):
+                numero = None
+            return {'nombre': usuario.nombre, 'apellido': usuario.apellido, 'tipoDocumento': perfil.tipo_documento, 'numeroIdentificacion': numero}

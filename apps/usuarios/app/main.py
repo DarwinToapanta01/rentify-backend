@@ -9,12 +9,14 @@ from app.infrastructure.database import crear_sesiones
 from app.infrastructure.repository import RepositorioUsuariosSqlAlchemy, IdentificacionInvalida
 from app.presentation.schemas import ArrendatarioRespuesta, PerfilActualizar, PerfilRespuesta, ResolverArrendatario, PerfilContractualActualizar, PerfilContractualRespuesta
 from app.infrastructure.contractual_crypto import CifradoNoDisponible
-from app.presentation.security import IdentidadInterna, VerificadorContexto
+from app.presentation.security import IdentidadInterna, VerificadorContexto, VerificadorServicio
 from app.infrastructure.onboarding_repository import RepositorioOnboarding, ConflictoRol
 from app.infrastructure.auth0_management import Auth0Management, ManagementNoDisponible
 from app.application.onboarding import Onboarding
 from pydantic import BaseModel, ConfigDict
 from typing import Literal
+from uuid import UUID
+from fastapi import Response
 
 class SeleccionOnboarding(BaseModel):
     model_config = ConfigDict(extra='forbid')
@@ -38,8 +40,20 @@ def crear_app(settings: Settings | None = None, servicio=None, readiness=None, o
             with engine.connect() as conexion: conexion.execute(text("SELECT 1"))
         readiness = readiness or comprobar_base
     verificar = VerificadorContexto(settings.internal_identity_secret, settings.identity_uuid_namespace, settings.internal_identity_max_age_ms)
+    verificar_servicio = VerificadorServicio(settings.contract_service_secret)
     limitar_resoluciones = LimitadorResoluciones()
     app = FastAPI(title="Rentify Usuarios", version="0.1.0")
+    @app.get('/interno/v1/usuarios/{usuario_id}/snapshot-contractual', dependencies=[Depends(verificar_servicio)])
+    def snapshot_contractual(usuario_id: UUID, response: Response):
+        response.headers['Cache-Control'] = 'private, no-store'
+        try:
+            snapshot = servicio.snapshot_contractual(usuario_id, settings.contractual_profile_key)
+        except CifradoNoDisponible:
+            raise HTTPException(status_code=503, detail={'codigo': 'CIFRADO_NO_DISPONIBLE'})
+        if snapshot is None:
+            raise HTTPException(status_code=404, detail={'codigo': 'PERFIL_NO_ENCONTRADO'})
+        return {'datos': snapshot}
+
     @app.get("/health")
     def health():
         try: readiness and readiness(); return {"status": "ok", "service": "usuarios"}

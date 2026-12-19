@@ -9,3 +9,6 @@ class GestionarPerfil:
     def perfil_contractual(self, usuario_id, identidad_externa, key, cambios=None, correo=None, capacidades=()):
         self.repositorio.obtener_o_crear(usuario_id, identidad_externa, correo, capacidades)
         return self.repositorio.perfil_contractual(usuario_id, key, cambios)
+
+    def snapshot_contractual(self, usuario_id, key):
+        return self.repositorio.snapshot_contractual(usuario_id, key)

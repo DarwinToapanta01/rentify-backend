@@ -61,3 +61,31 @@ test('valida payload estricto y healthcheck', async () => conServidor(async (bas
   assert.equal(respuesta.status, 400);
   assert.equal((await respuesta.json()).codigo, 'DATOS_INVALIDOS');
 }));
+
+test('la consulta contractual exige una credencial de servicio y respeta el propietario', async () => {
+  const { crearCabecerasServicio } = await import('@rentify/service-auth');
+  const serviceSecret = 'test-only-service-secret-for-contracts';
+  const unidadId = randomUUID(), propiedadId = randomUUID();
+  const casoUso = new GestionarPropiedades({
+    buscarUnidadPropia: async (id, owner) => id === unidadId && owner === propietario ? { propiedadId, codigo: 'A-1', tipo: 'CASA' } : null,
+    buscarPropia: async (id, owner) => id === propiedadId && owner === propietario ? { direccion: 'Calle de prueba', descripcion: 'Casa' } : null
+  });
+  const app = crearAplicacion({ casoUso, autenticar: crearMiddlewareContextoInterno({ secret }), contractServiceSecret: serviceSecret });
+  const server = app.listen(0);
+  await new Promise(resolve => server.once('listening', resolve));
+  try {
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const path = `/interno/v1/propietarios/${propietario}/unidades/${unidadId}/snapshot-contractual`;
+    const firmar = path => crearCabecerasServicio({ secret: serviceSecret, path, nonce: randomUUID() });
+    assert.equal((await fetch(base + path)).status, 401);
+    assert.equal((await fetch(base + path, { headers: headers('GET', path) })).status, 401);
+    const ajeno = path.replace(propietario, randomUUID());
+    const firma = firmar(path);
+    assert.equal((await fetch(base + ajeno, { headers: firma })).status, 401);
+    assert.equal((await fetch(base + ajeno, { headers: firmar(ajeno) })).status, 404);
+    const respuesta = await fetch(base + path, { headers: firma });
+    assert.equal(respuesta.status, 200);
+    assert.equal((await respuesta.json()).datos.unidad.codigo, 'A-1');
+    assert.equal((await fetch(base + path, { headers: firma })).status, 401);
+  } finally { await new Promise(resolve => server.close(resolve)); }
+});

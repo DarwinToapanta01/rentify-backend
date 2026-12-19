@@ -10,7 +10,7 @@ export function crearServicio(config, { prisma = obtenerPrisma(), repositorio = 
   let conectado = false;
   const casoUso = new GestionarPropiedades(repositorio);
   const app = crearAplicacion({ casoUso, autenticar, serviceName: config.serviceName, version: config.version,
-    estaListo: () => conectado });
+    contractServiceSecret: config.contractServiceSecret, estaListo: () => conectado });
   const servidor = createServer(app);
   return { app, servidor,
     async iniciar() {

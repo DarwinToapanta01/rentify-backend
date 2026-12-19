@@ -10,7 +10,7 @@ const renovacion=z.strictObject({inicio:fecha,fin:fecha,canonMensual:monto,versi
 const accion=(fn)=>(req,res,next)=>Promise.resolve(fn(req,res)).catch(next);
 const validar=(schema)=>(req,res,next)=>{const r=schema.safeParse(req.body);if(!r.success)return res.status(400).json({exito:false,codigo:'DATOS_INVALIDOS',detalles:r.error.issues});req.datos=r.data;next();};
 
-export function crearApp({gestion,secret,listo=()=>true}){
+export function crearApp({gestion,secret,listo=()=>true,documentos=null}){
  const app=express();app.disable('x-powered-by');app.use(helmet());app.use(express.json({limit:'256kb'}));app.get('/health',(_q,r)=>r.status(listo()?200:503).json({status:listo()?'ok':'unavailable',service:'arrendamientos'}));
  app.use('/api/v1',crearMiddlewareContextoInterno({secret}));
  app.post('/api/v1/invitaciones',validar(invitacion),accion(async(q,r)=>r.status(201).json({exito:true,datos:await gestion.crearInvitacion(q.datos,q.usuario)})));
@@ -22,6 +22,19 @@ export function crearApp({gestion,secret,listo=()=>true}){
  app.post('/api/v1/contratos',validar(contrato),accion(async(q,r)=>r.status(201).json({exito:true,datos:await gestion.crearContrato(q.datos,q.usuario)})));
  app.get('/api/v1/contratos',accion(async(q,r)=>r.json({exito:true,datos:await gestion.listarContratos(q.usuario)})));
  app.get('/api/v1/contratos/:id',accion(async(q,r)=>r.json({exito:true,datos:await gestion.obtenerContrato(q.params.id,q.usuario)})));
+ app.post('/api/v1/contratos/:id/documento',accion(async(q,r)=>{
+   const contrato=await gestion.obtenerContrato(q.params.id,q.usuario);
+   if(!documentos)return r.status(503).json({exito:false,codigo:'DOCUMENTOS_NO_DISPONIBLES',mensaje:'La generación de documentos no está configurada.'});
+   const datos=await documentos.generar(contrato,q.usuario);
+   return r.status(201).json({exito:true,datos});
+ }));
+ app.get('/api/v1/contratos/:id/documento',accion(async(q,r)=>{
+   const contrato=await gestion.obtenerContrato(q.params.id,q.usuario);
+   if(!documentos)return r.status(503).json({exito:false,codigo:'DOCUMENTOS_NO_DISPONIBLES',mensaje:'La descarga de documentos no está configurada.'});
+   const documento=await documentos.descargar(contrato,q.usuario);
+   r.set('Content-Type','application/pdf').set('Content-Disposition','attachment; filename="contrato.pdf"').set('Cache-Control','private, no-store');
+   return r.send(documento);
+ }));
  app.post('/api/v1/contratos/:id/aceptar-condiciones',accion(async(q,r)=>r.json({exito:true,datos:await gestion.aceptarCondiciones(q.params.id,q.usuario)})));
  app.post('/api/v1/contratos/:id/activar',accion(async(q,r)=>r.json({exito:true,datos:await gestion.activar(q.params.id,q.usuario)})));
  app.post('/api/v1/contratos/:id/finalizar',accion(async(q,r)=>r.json({exito:true,datos:await gestion.finalizar(q.params.id,q.usuario)})));

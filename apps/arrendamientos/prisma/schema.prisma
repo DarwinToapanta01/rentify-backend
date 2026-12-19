@@ -64,6 +64,7 @@ model Contrato {
   creadoEn DateTime @default(now()) @map("creado_en")
   renovaciones Renovacion[]
   ocupacion Ocupacion?
+  documento DocumentoContrato?
   @@index([arrendadorId, creadoEn])
   @@index([inquilinoId, creadoEn])
   @@index([unidadId, estado])
@@ -96,4 +97,13 @@ model Ocupacion {
   entregadaEn DateTime? @map("entregada_en")
   @@index([unidadId, estado])
   @@map("ocupaciones")
+}
+
+model DocumentoContrato {
+  contratoId String @id @map("contrato_id") @db.Uuid
+  contrato Contrato @relation(fields: [contratoId], references: [id], onDelete: Restrict)
+  sha256 String @db.VarChar(64)
+  emitidoEn DateTime @map("emitido_en")
+  contenido Bytes
+  @@map("documentos_contrato")
 }

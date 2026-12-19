@@ -1,3 +1,5 @@
+import { GestionarDocumentos } from './aplicacion/GestionarDocumentos.js';
+import { ObtenerSnapshotsContrato } from './infraestructura/ObtenerSnapshotsContrato.js';
 import { PrismaClient } from './infraestructura/cliente-generado/index.js';
 import { ClienteInterno } from './infraestructura/ClienteInterno.js';
 import { GestionarArrendamientos } from './aplicacion/GestionarArrendamientos.js';
@@ -5,5 +7,7 @@ import { crearApp } from './presentacion/app.js';
 const secret=process.env.INTERNAL_IDENTITY_SECRET;const prisma=new PrismaClient();
 const identidad={secret};
 const gestion=new GestionarArrendamientos({prisma,propiedades:new ClienteInterno({baseUrl:process.env.PROPERTIES_SERVICE_URL??'http://propiedades:3002',...identidad}),finanzas:new ClienteInterno({baseUrl:process.env.FINANCE_SERVICE_URL??'http://finanzas:3004',...identidad})});
-await prisma.$connect();const app=crearApp({gestion,secret});const server=app.listen(Number(process.env.PORT??3003));
+const snapshots = new ObtenerSnapshotsContrato({ usuariosUrl: process.env.USERS_SERVICE_URL ?? 'http://usuarios:8000', propiedadesUrl: process.env.PROPERTIES_SERVICE_URL ?? 'http://propiedades:3002', secret: process.env.CONTRACT_SERVICE_SECRET });
+const documentos = new GestionarDocumentos({ prisma, snapshots });
+await prisma.$connect();const app=crearApp({gestion,secret,documentos});const server=app.listen(Number(process.env.PORT??3003));
 for(const s of ['SIGINT','SIGTERM'])process.on(s,()=>server.close(async()=>{await prisma.$disconnect();process.exit(0);}));

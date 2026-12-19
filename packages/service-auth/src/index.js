@@ -78,3 +78,36 @@ export function crearMiddlewareContextoInterno({ secret, maxAgeMs = 60_000, relo
     }
   };
 }
+
+// Separate credential, scoped to reads from Arrendamientos. Never issued by the gateway.
+export function crearCabecerasServicio({ secret, path, timestamp = Date.now(), nonce }) {
+  if (!secret || secret.length < 32 || !UUID.test(nonce)) throw new Error('SECRETO_SERVICIO_INVALIDO');
+  const contenido = ['arrendamientos', 'GET', path, String(timestamp), nonce].join('\n');
+  return {
+    'x-rentify-service': 'arrendamientos',
+    'x-rentify-service-timestamp': String(timestamp),
+    'x-rentify-service-nonce': nonce,
+    'x-rentify-service-signature': createHmac('sha256', secret).update(contenido).digest('hex')
+  };
+}
+
+export function crearMiddlewareServicio({ secret, reloj = Date.now, maxAgeMs = 60000 }) {
+  const nonces = new Map();
+  return (req, res, next) => {
+    try {
+      const timestamp = Number(req.get('x-rentify-service-timestamp'));
+      const nonce = req.get('x-rentify-service-nonce');
+      const firma = req.get('x-rentify-service-signature');
+      const ahora = reloj();
+      if (req.method !== 'GET' || req.get('x-rentify-service') !== 'arrendamientos' || !Number.isSafeInteger(timestamp) || Math.abs(ahora - timestamp) > maxAgeMs || !/^[0-9a-f]{64}$/.test(firma ?? '')) throw new Error();
+      const esperada = crearCabecerasServicio({ secret, path: req.originalUrl, timestamp, nonce })['x-rentify-service-signature'];
+      if (!timingSafeEqual(Buffer.from(firma, 'hex'), Buffer.from(esperada, 'hex'))) throw new Error();
+      for (const [valor, vence] of nonces) if (vence < ahora) nonces.delete(valor);
+      if (nonces.has(nonce)) throw new Error();
+      nonces.set(nonce, timestamp + maxAgeMs);
+    } catch {
+      return res.status(401).json({ exito: false, codigo: 'SERVICIO_NO_AUTORIZADO' });
+    }
+    next();
+  };
+}

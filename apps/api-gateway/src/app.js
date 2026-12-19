@@ -32,7 +32,7 @@ export function crearApp({ verificador, fetchImpl = fetch, config }) {
       const controller = new AbortController(); const timeout = setTimeout(() => controller.abort(), config.timeoutMs);
       try {
         const respuesta = await fetchImpl(`${base}${path}`, { method: req.method, headers, body: ['GET','HEAD'].includes(req.method) ? undefined : req.body, signal: controller.signal });
-        res.status(respuesta.status); const tipo = respuesta.headers.get('content-type'); if (tipo) res.type(tipo); res.send(Buffer.from(await respuesta.arrayBuffer()));
+        res.status(respuesta.status); const tipo = respuesta.headers.get('content-type'); if (tipo) res.type(tipo); for (const nombre of ['content-disposition', 'cache-control']) { const valor = respuesta.headers.get(nombre); if (valor) res.set(nombre, valor); } res.send(Buffer.from(await respuesta.arrayBuffer()));
       } catch { res.status(503).json({ exito: false, codigo: 'SERVICIO_NO_DISPONIBLE', mensaje: `El servicio ${prefijo.slice(1)} no está disponible.` }); }
       finally { clearTimeout(timeout); }
     } catch { res.status(500).json({ exito: false, codigo: 'ERROR_INTERNO', mensaje: 'Error interno del Gateway.' }); }

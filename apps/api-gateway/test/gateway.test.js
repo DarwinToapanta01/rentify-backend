@@ -64,3 +64,20 @@ test('propaga correo verificado firmado únicamente a Usuarios', async (t) => {
   assert.equal(cabeceras[0]['x-rentify-verified-email'],'tenant@example.test');
   assert.equal(cabeceras[1]['x-rentify-verified-email'],undefined);
 });
+
+test('conserva bytes y cabeceras privadas del documento contractual', async t => {
+  const pdf = Buffer.from('%PDF-1.7\ncontenido binario\n');
+  const fetchImpl = async (url, options) => {
+    assert.match(url, /^http:\/\/arrendamientos:3003\/api\/v1\/contratos\//);
+    assert.equal(options.headers['x-rentify-service-signature'], undefined);
+    return new Response(pdf, { headers: { 'content-type': 'application/pdf', 'content-disposition': 'attachment; filename="contrato.pdf"', 'cache-control': 'private, no-store' } });
+  };
+  const server = await servidor(crearApp({ verificador, fetchImpl, config }));
+  t.after(() => server.close());
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const response = await fetch(base + '/api/v1/contratos/00000000-0000-4000-8000-000000000001/documento', { headers: { authorization: 'Bearer ok', 'x-rentify-service-signature': 'forged' } });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), 'private, no-store');
+  assert.equal(response.headers.get('content-disposition'), 'attachment; filename="contrato.pdf"');
+  assert.deepEqual(Buffer.from(await response.arrayBuffer()), pdf);
+});

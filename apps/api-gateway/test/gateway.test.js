@@ -81,3 +81,29 @@ test('conserva bytes y cabeceras privadas del documento contractual', async t =>
   assert.equal(response.headers.get('content-disposition'), 'attachment; filename="contrato.pdf"');
   assert.deepEqual(Buffer.from(await response.arrayBuffer()), pdf);
 });
+
+test('enruta firmas y PDF final con la identidad Auth0 firmada por Gateway', async t => {
+  const pdf = Buffer.from('%PDF-1.7\nfinal\n');
+  const ruta = '/api/v1/contratos/00000000-0000-4000-8000-000000000001/documento';
+  const llamadas = [];
+  const fetchImpl = async (url, options) => {
+    assert.equal(new URL(url).host, 'arrendamientos:3003');
+    assert.equal(options.headers['x-rentify-external-subject'], 'auth0|synthetic');
+    assert.match(options.headers['x-rentify-context-signature'], /^[a-f0-9]{64}$/);
+    llamadas.push(new URL(url).pathname);
+    if (url.endsWith('/firmado')) return new Response(pdf, { headers: { 'content-type': 'application/pdf', 'content-disposition': 'attachment; filename="contrato-firmado.pdf"', 'cache-control': 'private, no-store' } });
+    return Response.json({ exito: true }, { status: options.method === 'POST' ? 201 : 200 });
+  };
+  const server = await servidor(crearApp({ verificador, fetchImpl, config }));
+  t.after(() => server.close());
+  const base = `http://127.0.0.1:${server.address().port}`;
+  assert.equal((await fetch(base + ruta + '/firma', { method: 'POST' })).status, 401);
+  assert.equal((await fetch(base + ruta + '/firma', { method: 'POST', headers: { authorization: 'Bearer ok', 'x-rentify-external-subject': 'forged', 'content-type': 'application/json' }, body: '{}' })).status, 201);
+  assert.equal((await fetch(base + ruta + '/firmas', { headers: { authorization: 'Bearer ok' } })).status, 200);
+  const final = await fetch(base + ruta + '/firmado', { headers: { authorization: 'Bearer ok' } });
+  assert.equal(final.status, 200);
+  assert.equal(final.headers.get('content-disposition'), 'attachment; filename="contrato-firmado.pdf"');
+  assert.equal(final.headers.get('cache-control'), 'private, no-store');
+  assert.deepEqual(Buffer.from(await final.arrayBuffer()), pdf);
+  assert.deepEqual(llamadas, [ruta + '/firma', ruta + '/firmas', ruta + '/firmado']);
+});

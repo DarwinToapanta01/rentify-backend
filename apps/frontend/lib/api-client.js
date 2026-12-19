@@ -5,7 +5,7 @@ export class ErrorApi extends Error {
 export async function api(path, options = {}) {
   const response = await fetch(`/api/gateway/${path.replace(/^\//, '')}`, {
     method: options.method ?? 'GET', headers: options.body ? { 'content-type': 'application/json' } : undefined,
-    body: options.body ? JSON.stringify(options.body) : undefined, cache: 'no-store'
+    body: options.body ? JSON.stringify(options.body) : undefined, cache: 'no-store', signal: options.signal
   });
   const body = await response.json().catch(() => null);
   if (!response.ok) throw new ErrorApi(response.status, body);

@@ -84,6 +84,7 @@ services:
       dockerfile: apps/usuarios/Dockerfile
     environment:
       DATABASE_URL: ${USERS_DATABASE_URL:-postgresql+psycopg://rentify_users:rentify_users_dev@usuarios-db:5432/rentify_users}
+      CONTRACT_SERVICE_SECRET: ${CONTRACT_SERVICE_SECRET:-}
       INTERNAL_IDENTITY_SECRET: ${INTERNAL_IDENTITY_SECRET:-rentify_internal_dev_only_change_before_production}
       IDENTITY_UUID_NAMESPACE: ${IDENTITY_UUID_NAMESPACE:-2dcad73d-958b-4f73-b6ee-fd30184684f0}
       INTERNAL_IDENTITY_MAX_AGE_MS: ${INTERNAL_IDENTITY_MAX_AGE_MS:-60000}
@@ -184,6 +185,7 @@ services:
       NODE_ENV: production
       PORT: 3002
       DATABASE_URL: ${PROPERTIES_DATABASE_URL:-postgresql://rentify_properties:rentify_properties_dev@propiedades-db:5432/rentify_properties?schema=public}
+      CONTRACT_SERVICE_SECRET: ${CONTRACT_SERVICE_SECRET:-}
       INTERNAL_IDENTITY_SECRET: ${INTERNAL_IDENTITY_SECRET:-rentify_internal_dev_only_change_before_production}
       INTERNAL_IDENTITY_MAX_AGE_MS: ${INTERNAL_IDENTITY_MAX_AGE_MS:-60000}
     depends_on:
@@ -225,7 +227,9 @@ services:
       NODE_ENV: production
       PORT: 3003
       DATABASE_URL: ${LEASES_DATABASE_URL:-postgresql://rentify_leases:rentify_leases_dev@arrendamientos-db:5432/rentify_leases?schema=public}
+      CONTRACT_SERVICE_SECRET: ${CONTRACT_SERVICE_SECRET:-}
       INTERNAL_IDENTITY_SECRET: ${INTERNAL_IDENTITY_SECRET:-rentify_internal_dev_only_change_before_production}
+      USERS_SERVICE_URL: http://usuarios:8000
       PROPERTIES_SERVICE_URL: http://propiedades:3002
       FINANCE_SERVICE_URL: http://finanzas:3004
     depends_on:

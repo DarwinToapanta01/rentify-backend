@@ -65,3 +65,5 @@ apps/notificaciones/src/infraestructura/persistencia/cliente-generado/
 apps/propiedades/src/infraestructura/persistencia/cliente-generado/
 apps/arrendamientos/src/infraestructura/cliente-generado/
 apps/finanzas/src/infraestructura/cliente-generado/
+
+backups/

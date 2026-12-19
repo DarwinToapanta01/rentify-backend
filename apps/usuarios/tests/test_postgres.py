@@ -38,5 +38,9 @@ def test_perfil_contractual_persistido_cifrado_y_aislado():
     assert servicio.perfil_contractual(second, 'auth0|test-second', key)['completo'] is False
     servicio.perfil_contractual(first, 'auth0|test-first', key, {'ciudad':'Cuenca'})
     assert servicio.perfil_contractual(first, 'auth0|test-first', key)['ciudad'] == 'Cuenca'
+    from app.infrastructure.repository import IdentificacionInvalida
+    with pytest.raises(IdentificacionInvalida):
+        servicio.perfil_contractual(first, 'auth0|test-first', key, {'tipo_documento':'CEDULA', 'pais_emisor':'EC'})
+    assert servicio.perfil_contractual(first, 'auth0|test-first', key)['tipo_documento'] == 'PASAPORTE'
     with pytest.raises(ValueError, match='IDENTIDAD_NO_COINCIDE'):
         servicio.perfil_contractual(first, 'auth0|attacker', key)

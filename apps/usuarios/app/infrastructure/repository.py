@@ -3,6 +3,10 @@ from sqlalchemy.exc import IntegrityError
 from app.domain.entities import PerfilUsuario
 from app.infrastructure.models import UsuarioModel, PerfilContractualModel
 from app.infrastructure.contractual_crypto import cifrar_identificacion, descifrar_identificacion
+from app.domain.identificacion import identificacion_valida
+
+class IdentificacionInvalida(Exception):
+    pass
 
 def entidad(modelo):
     return PerfilUsuario(id=modelo.id, identidad_externa=modelo.identidad_externa, nombre=modelo.nombre, apellido=modelo.apellido, celular=modelo.celular, correo=modelo.correo, capacidades=tuple(modelo.capacidades or ()))
@@ -42,7 +46,13 @@ class RepositorioUsuariosSqlAlchemy:
             if perfil is None:
                 perfil = PerfilContractualModel(usuario_id=usuario_id)
                 sesion.add(perfil)
+            numero = descifrar_identificacion(perfil.numero_documento_cifrado, usuario_id, key) if perfil.numero_documento_cifrado else None
             if cambios is not None:
+                nuevo_numero = cambios.get('numero_identificacion', numero)
+                nuevo_tipo = cambios.get('tipo_documento', perfil.tipo_documento)
+                nuevo_pais = cambios.get('pais_emisor', perfil.pais_emisor)
+                if nuevo_numero and not identificacion_valida(nuevo_tipo, nuevo_pais, nuevo_numero):
+                    raise IdentificacionInvalida('La cédula ecuatoriana debe tener 10 dígitos y un dígito verificador válido.')
                 for campo, valor in cambios.items():
                     if campo == 'numero_identificacion':
                         perfil.numero_documento_cifrado = cifrar_identificacion(valor, usuario_id, key) if valor else None
@@ -55,5 +65,5 @@ class RepositorioUsuariosSqlAlchemy:
             resultado = {campo: getattr(perfil, campo) for campo in campos}
             resultado.update(identificacion_enmascarada=('••••' + numero[-4:]) if numero else None,
                              actualizado_en=perfil.actualizado_en,
-                             completo=bool(numero and all(resultado.values())))
+                             completo=bool(all(resultado.values()) and identificacion_valida(perfil.tipo_documento, perfil.pais_emisor, numero)))
             return resultado

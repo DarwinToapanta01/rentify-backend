@@ -6,7 +6,7 @@ from sqlalchemy import text
 from app.application.services import GestionarPerfil
 from app.config import Settings
 from app.infrastructure.database import crear_sesiones
-from app.infrastructure.repository import RepositorioUsuariosSqlAlchemy
+from app.infrastructure.repository import RepositorioUsuariosSqlAlchemy, IdentificacionInvalida
 from app.presentation.schemas import ArrendatarioRespuesta, PerfilActualizar, PerfilRespuesta, ResolverArrendatario, PerfilContractualActualizar, PerfilContractualRespuesta
 from app.infrastructure.contractual_crypto import CifradoNoDisponible
 from app.presentation.security import IdentidadInterna, VerificadorContexto
@@ -53,6 +53,8 @@ def crear_app(settings: Settings | None = None, servicio=None, readiness=None):
             return servicio.perfil_contractual(identidad.id, identidad.identidad_externa, settings.contractual_profile_key, datos.model_dump(exclude_unset=True), identidad.correo_verificado, identidad.capacidades)
         except CifradoNoDisponible:
             raise HTTPException(status_code=503, detail={'codigo':'CIFRADO_NO_DISPONIBLE', 'mensaje':'El servicio de cifrado no está configurado.'})
+        except IdentificacionInvalida as error:
+            raise HTTPException(status_code=422, detail={'codigo':'IDENTIFICACION_INVALIDA', 'mensaje':str(error)})
     @app.post("/api/v1/usuarios/resolver-arrendatario", response_model=ArrendatarioRespuesta)
     def resolver(datos: ResolverArrendatario, identidad: IdentidadInterna = Depends(verificar)):
         if "ARRENDADOR" not in identidad.capacidades: raise HTTPException(status_code=403, detail={"codigo": "ACCESO_DENEGADO", "mensaje": "Operación reservada para arrendadores."})

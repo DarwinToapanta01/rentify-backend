@@ -53,6 +53,16 @@ tr:last-child td { border-bottom:0; }
 .metric-card { position:relative; overflow:hidden; padding:1.15rem; min-height:8.25rem; display:flex; flex-direction:column; justify-content:space-between; }
 .metric-icon { display:grid; place-items:center; width:2.45rem; height:2.45rem; border-radius:.75rem; background:#ecfdf5; color:var(--emerald); }
 .metric-value { font-size:2rem; line-height:1; letter-spacing:-.04em; font-weight:800; color:#0f172a; }
+.contract-timeline { position:relative; }
+.contract-step { display:flex; gap:1rem; position:relative; }
+.contract-step:not(:last-child)::before { content:""; position:absolute; left:1rem; top:2rem; bottom:0; width:2px; background:#e2e8f0; }
+.contract-step-marker { width:2rem; height:2rem; border-radius:999px; display:grid; place-items:center; flex:0 0 auto; background:#f1f5f9; color:#94a3b8; border:2px solid #e2e8f0; z-index:1; }
+.contract-step-completado .contract-step-marker { background:#047857; color:#fff; border-color:#047857; }
+.contract-step-actual .contract-step-marker { background:#ecfdf5; color:#047857; border-color:#10b981; box-shadow:0 0 0 4px #d1fae5; }
+.contract-step-no-disponible { opacity:.65; }
+.due-card { border:1px solid #e2e8f0; border-radius:.9rem; padding:1rem; background:#fff; }
+.due-card-vencida { border-color:#fecdd3; background:#fffafb; }
+.due-card-pagada { border-color:#a7f3d0; }
 .empty-state { padding:2.8rem 1rem; text-align:center; color:#64748b; background:linear-gradient(180deg,#fff,#fafcfd); border:1px dashed #cbd5e1; border-radius:.8rem; }
 .toast { display:flex; align-items:center; gap:.7rem; padding:.85rem 1rem; border-radius:.8rem; border:1px solid; box-shadow:0 18px 45px rgba(15,23,42,.16); font-weight:700; background:#fff; }
 .toast-success { border-color:#a7f3d0; color:#047857; }

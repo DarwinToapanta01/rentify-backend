@@ -31,6 +31,20 @@ enum EstadoOcupacion {
   ENTREGADA
 }
 
+enum RolFirmaContrato {
+  ARRENDADOR
+  ARRENDATARIO
+}
+
+enum ModalidadFirmaContrato {
+  DIBUJADA
+  CONSENTIMIENTO_ACCESIBLE
+}
+
+enum EstadoFirmaContrato {
+  REGISTRADA
+}
+
 model Invitacion {
   id String @id @default(uuid()) @db.Uuid
   unidadId String @map("unidad_id") @db.Uuid
@@ -105,5 +119,46 @@ model DocumentoContrato {
   sha256 String @db.VarChar(64)
   emitidoEn DateTime @map("emitido_en")
   contenido Bytes
+  version Int @default(1)
+  huellaTerminos String? @map("huella_terminos") @db.VarChar(64)
+  anuladoEn DateTime? @map("anulado_en")
+  firmas FirmaDocumento[]
+  firmado DocumentoFirmado?
+  @@unique([contratoId, version, sha256])
   @@map("documentos_contrato")
+}
+
+model FirmaDocumento {
+  id String @id @default(uuid()) @db.Uuid
+  contratoId String @map("contrato_id") @db.Uuid
+  documentoVersion Int @map("documento_version")
+  documentoSha256 String @map("documento_sha256") @db.VarChar(64)
+  documento DocumentoContrato @relation(fields: [contratoId, documentoVersion, documentoSha256], references: [contratoId, version, sha256], onDelete: Restrict, map: "firmas_documento_version_fkey")
+  firmanteId String @map("firmante_id") @db.Uuid
+  rol RolFirmaContrato
+  identidadExterna String @map("identidad_externa") @db.VarChar(255)
+  metodoAutenticacion String @map("metodo_autenticacion") @db.VarChar(40)
+  consentimiento String
+  versionConsentimiento String @map("version_consentimiento") @db.VarChar(30)
+  firmadoEn DateTime @map("firmado_en")
+  modalidad ModalidadFirmaContrato
+  imagen Bytes?
+  firmaSha256 String? @map("firma_sha256") @db.VarChar(64)
+  confirmacionAccesible String? @map("confirmacion_accesible") @db.VarChar(20)
+  estado EstadoFirmaContrato @default(REGISTRADA)
+  @@unique([contratoId, firmanteId])
+  @@unique([contratoId, rol])
+  @@map("firmas_documento")
+}
+
+model DocumentoFirmado {
+  contratoId String @id @map("contrato_id") @db.Uuid
+  documentoVersion Int @map("documento_version")
+  documentoSha256 String @map("documento_sha256") @db.VarChar(64)
+  documento DocumentoContrato @relation(fields: [contratoId, documentoVersion, documentoSha256], references: [contratoId, version, sha256], onDelete: Restrict, map: "documentos_firmados_version_fkey")
+  sha256 String @db.VarChar(64)
+  emitidoEn DateTime @map("emitido_en")
+  contenido Bytes
+  @@unique([contratoId, documentoVersion, documentoSha256], map: "documentos_firmados_version_key")
+  @@map("documentos_firmados")
 }

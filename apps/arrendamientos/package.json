@@ -14,7 +14,9 @@
     "@rentify/service-auth": "1.0.0",
     "express": "5.1.0",
     "helmet": "8.1.0",
+    "pdf-lib": "1.17.1",
     "pdfkit": "0.17.2",
+    "pngjs": "7.0.0",
     "prisma": "6.19.3",
     "zod": "4.1.0"
   },

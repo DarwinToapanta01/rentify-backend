@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto';
 import { ErrorDominio, exigir } from '../dominio/errores.js';
 import { generarContratoPdf } from '../infraestructura/pdf/generarContratoPdf.js';
+import { huellaTerminos } from '../dominio/firmaContrato.js';
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
-const metadatos = ({ contratoId, sha256, emitidoEn }) => ({ contratoId, sha256, emitidoEn });
+const metadatos = ({ contratoId, sha256, emitidoEn, version }) => ({ contratoId, sha256, emitidoEn, version });
 
 export class GestionarDocumentos {
   constructor({ prisma, snapshots, reloj = () => new Date() }) {
@@ -18,7 +19,7 @@ export class GestionarDocumentos {
     const emitidoEn = this.reloj();
     const contenido = await generarContratoPdf(snapshot, { emitidoEn });
     try {
-      return metadatos(await this.prisma.documentoContrato.create({ data: { ...where, emitidoEn, sha256: hash(contenido), contenido } }));
+      return metadatos(await this.prisma.documentoContrato.create({ data: { ...where, emitidoEn, sha256: hash(contenido), contenido, huellaTerminos: huellaTerminos(contrato) } }));
     } catch (error) {
       if (error.code !== 'P2002') throw error;
       return metadatos(await this.prisma.documentoContrato.findUniqueOrThrow({ where }));

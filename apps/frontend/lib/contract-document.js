@@ -16,8 +16,8 @@ export function emitirDocumento(id, signal) {
   return api(ruta(id), { method: 'POST', signal });
 }
 
-export async function obtenerDocumento(id, signal) {
-  const respuesta = await fetch(`/api/gateway/${ruta(id)}`, {
+export async function obtenerDocumento(id, signal, firmado = false) {
+  const respuesta = await fetch(`/api/gateway/${ruta(id)}${firmado ? '/firmado' : ''}`, {
     headers: { accept: 'application/pdf, application/json' }, cache: 'no-store', signal
   });
   if (!respuesta.ok) throw new ErrorApi(respuesta.status, await respuesta.json().catch(() => null));
@@ -29,6 +29,23 @@ export async function obtenerDocumento(id, signal) {
     throw new ErrorApi(502, { codigo: 'PDF_INVALIDO', mensaje: 'El documento recibido no es un PDF válido.' });
   }
   return pdf;
+}
+
+export const consultarFirmas = (id, signal) => api(`${ruta(id)}/firmas`, { signal });
+export const registrarFirma = (id, datos, signal) => api(`${ruta(id)}/firma`, { method: 'POST', body: datos, signal });
+
+export async function comprobarHashDocumento(pdf, esperado) {
+  if (!globalThis.crypto?.subtle) throw new ErrorApi(400, { codigo: 'CONEXION_SEGURA_REQUERIDA', mensaje: 'Utilice una conexión segura para verificar y firmar el documento.' });
+  const bytes = await crypto.subtle.digest('SHA-256', await pdf.arrayBuffer());
+  const hash = Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('');
+  if (hash !== esperado) throw new ErrorApi(409, { codigo: 'VERSION_DOCUMENTO_INCORRECTA', mensaje: 'El documento recibido no coincide con la versión que va a firmar.' });
+}
+
+export function mensajeFirma(error) {
+  const conocidos = ['FIRMA_DUPLICADA','VERSION_DOCUMENTO_INCORRECTA','DOCUMENTO_ANULADO','DOCUMENTO_DESACTUALIZADO','DOCUMENTO_VERSION_NO_VERIFICABLE','CONSENTIMIENTO_INVALIDO','FIRMA_DIBUJADA_INVALIDA','DOCUMENTO_FIRMADO_NO_ENCONTRADO','CONEXION_SEGURA_REQUERIDA','FIRMAS_INCOMPLETAS'];
+  if (conocidos.includes(error?.codigo)) return error.message;
+  if (error?.status === 400) return 'Revise el consentimiento y la firma antes de continuar.';
+  return mensajeDocumento(error);
 }
 
 export function documentoSinEmitir(error) {

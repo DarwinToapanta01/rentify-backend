@@ -14,7 +14,7 @@ export async function reenviarGateway(request, contexto, { auth0, gateway, timeo
     if (!gateway) throw new Error('GATEWAY_NO_CONFIGURADO');
     const entrada = new URL(request.url);
     const destino = `${gateway.replace(/\/$/, '')}/api/v1/${path.join('/')}${entrada.search}`;
-    const documento = request.method === 'GET' && path.length === 3 && path[0] === 'contratos' && path[2] === 'documento';
+    const documento = request.method === 'GET' && path[0] === 'contratos' && path[2] === 'documento' && (path.length === 3 || (path.length === 4 && path[3] === 'firmado'));
     const headers = { authorization: `Bearer ${token}`, accept: documento ? 'application/pdf, application/json' : 'application/json' };
     const tipo = request.headers.get('content-type');
     if (tipo) headers['content-type'] = tipo;
@@ -26,7 +26,7 @@ export async function reenviarGateway(request, contexto, { auth0, gateway, timeo
     const tipoRespuesta = respuesta.headers.get('content-type') ?? 'application/json';
     const salida = { ...privado, 'content-type': tipoRespuesta };
     if (documento && respuesta.ok && /^application\/pdf(?:\s*;|$)/i.test(tipoRespuesta)) {
-      salida['content-disposition'] = 'attachment; filename="contrato.pdf"';
+      salida['content-disposition'] = path[3] === 'firmado' ? 'attachment; filename="contrato-firmado.pdf"' : 'attachment; filename="contrato.pdf"';
     }
     return new Response(respuesta.body, { status: respuesta.status, headers: salida });
   } catch (error) {

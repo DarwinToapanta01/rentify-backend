@@ -94,3 +94,27 @@ test('rechaza respuestas exitosas que no contienen un PDF', async t => {
   await assert.rejects(obtenerDocumento(id), { codigo: 'PDF_INVALIDO' });
   assert.match(mensajeDocumento(new ErrorApi(503, {})), /no está disponible/);
 });
+
+test('firma y PDF final pasan exclusivamente por BFF, validando su hash', async t => {
+  const { consultarFirmas, registrarFirma, comprobarHashDocumento, mensajeFirma } = await import('../lib/contract-document.js');
+  const original = new Blob([pdf], { type: 'application/pdf' });
+  await comprobarHashDocumento(original, sha256(pdf));
+  await assert.rejects(comprobarHashDocumento(original, '0'.repeat(64)), {codigo:'VERSION_DOCUMENTO_INCORRECTA'});
+  const anterior=global.fetch; t.after(()=>{global.fetch=anterior;});
+  global.fetch=async (ruta,options)=>{
+    const partes=ruta.split('/').slice(3);
+    return reenviarGateway(new Request('http://frontend'+ruta,options),{params:Promise.resolve({path:partes})},{...opciones,fetchImpl:async(destino,request)=>{
+      assert.equal(request.headers.authorization,'Bearer server-only-test-token');
+      if(destino.endsWith('/firmado'))return new Response(pdf,{headers:{'content-type':'application/pdf'}});
+      if(destino.endsWith('/firma')) {const datos=JSON.parse(Buffer.from(request.body).toString());assert.equal(datos.documentoSha256,sha256(pdf));assert.equal(datos.consentimientoAceptado,true);return Response.json({datos:{estado:'FIRMA_PARCIAL'}},{status:201});}
+      return Response.json({datos:{estado:'PENDIENTE_FIRMAS'}});
+    }});
+  };
+  assert.equal((await consultarFirmas(id)).estado,'PENDIENTE_FIRMAS');
+  assert.equal((await registrarFirma(id,{documentoSha256:sha256(pdf),consentimientoAceptado:true})).estado,'FIRMA_PARCIAL');
+  assert.equal(sha256(Buffer.from(await (await obtenerDocumento(id,undefined,true)).arrayBuffer())),sha256(pdf));
+  const respuesta=await global.fetch(`/api/gateway/contratos/${id}/documento/firmado`,{method:'GET'});
+  assert.equal(respuesta.headers.get('content-disposition'),'attachment; filename="contrato-firmado.pdf"');
+  assert.equal(respuesta.headers.get('cache-control'),'private, no-store');
+  assert.match(mensajeFirma(new ErrorApi(409,{codigo:'FIRMA_DUPLICADA',mensaje:'Ya firmó.'})),/Ya firmó/);
+});

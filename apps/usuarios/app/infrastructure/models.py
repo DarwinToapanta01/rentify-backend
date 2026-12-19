@@ -29,3 +29,16 @@ class PerfilContractualModel(Base):
     provincia: Mapped[str | None] = mapped_column(String(100))
     pais: Mapped[str | None] = mapped_column(String(100))
     actualizado_en: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+class ReservaOnboardingModel(Base):
+    __tablename__ = 'reserva_onboarding'
+    __table_args__ = (
+        CheckConstraint("rol IN ('ARRENDADOR','ARRENDATARIO')", name='onboarding_rol_valido'),
+        CheckConstraint("estado IN ('PENDIENTE','CONFIRMADO','ERROR_REINTENTABLE')", name='onboarding_estado_valido'),
+    )
+    identidad_externa: Mapped[str] = mapped_column(String(255), primary_key=True)
+    rol: Mapped[str] = mapped_column(String(20), nullable=False)
+    estado: Mapped[str] = mapped_column(String(24), nullable=False, server_default='PENDIENTE')
+    operacion_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False, unique=True)
+    creado_en: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    actualizado_en: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)

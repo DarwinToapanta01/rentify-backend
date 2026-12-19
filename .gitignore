@@ -43,7 +43,7 @@ Thumbs.db
 
 # Archivos de respaldo
 *.bak
-*.backup
+*.backups
 *.tmp
 
 /uploads/

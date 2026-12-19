@@ -1,5 +1,7 @@
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from uuid import UUID
+from typing import Literal
+from datetime import datetime
 
 class PerfilActualizar(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -13,6 +15,27 @@ class PerfilRespuesta(BaseModel):
     apellido: str | None
     celular: str | None
     capacidades: tuple[str, ...]
+
+class PerfilContractualActualizar(BaseModel):
+    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+    tipo_documento: Literal['CEDULA', 'PASAPORTE', 'OTRO'] | None = None
+    numero_identificacion: str | None = Field(default=None, min_length=3, max_length=32, pattern=r'^[A-Za-z0-9-]+$')
+    pais_emisor: str | None = Field(default=None, min_length=1, max_length=100)
+    domicilio: str | None = Field(default=None, min_length=1, max_length=250)
+    ciudad: str | None = Field(default=None, min_length=1, max_length=100)
+    provincia: str | None = Field(default=None, min_length=1, max_length=100)
+    pais: str | None = Field(default=None, min_length=1, max_length=100)
+
+class PerfilContractualRespuesta(BaseModel):
+    tipo_documento: str | None = None
+    identificacion_enmascarada: str | None = None
+    pais_emisor: str | None = None
+    domicilio: str | None = None
+    ciudad: str | None = None
+    provincia: str | None = None
+    pais: str | None = None
+    actualizado_en: datetime | None = None
+    completo: bool = False
 
 class ResolverArrendatario(BaseModel):
     model_config = ConfigDict(extra="forbid")

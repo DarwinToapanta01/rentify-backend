@@ -5,4 +5,5 @@ class Settings(BaseSettings):
     internal_identity_secret: str
     identity_uuid_namespace: str
     internal_identity_max_age_ms: int = 60_000
+    contractual_profile_key: str | None = None
     model_config = SettingsConfigDict(env_file=None, extra="ignore")

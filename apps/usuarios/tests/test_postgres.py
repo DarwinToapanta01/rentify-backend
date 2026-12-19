@@ -17,3 +17,26 @@ def test_persistencia_autonoma_y_autorizacion_por_identidad():
     with pytest.raises(ValueError, match="IDENTIDAD_NO_COINCIDE"):
         repo.obtener_o_crear(first_id, "auth0|attacker")
     assert repo.obtener_o_crear(second_id, "auth0|postgres-second").id == second_id
+
+def test_perfil_contractual_persistido_cifrado_y_aislado():
+    import base64
+    from sqlalchemy import text
+    from app.infrastructure.database import crear_sesiones
+    from app.infrastructure.repository import RepositorioUsuariosSqlAlchemy
+    from app.application.services import GestionarPerfil
+    engine, sesiones = crear_sesiones(url)
+    repo = RepositorioUsuariosSqlAlchemy(sesiones)
+    servicio = GestionarPerfil(repo)
+    first, second = uuid.uuid4(), uuid.uuid4()
+    key = base64.b64encode(os.urandom(32)).decode()
+    datos = {'tipo_documento':'PASAPORTE','numero_identificacion':'TEST123456','pais_emisor':'EC','domicilio':'Dirección de prueba','ciudad':'Quito','provincia':'Pichincha','pais':'EC'}
+    resultado = servicio.perfil_contractual(first, 'auth0|test-first', key, datos)
+    assert resultado['completo'] and resultado['identificacion_enmascarada'].endswith('3456')
+    with engine.connect() as conexion:
+        cifrado = conexion.execute(text('SELECT numero_documento_cifrado FROM perfil_contractual WHERE usuario_id = :id'), {'id':first}).scalar_one()
+        assert b'TEST123456' not in bytes(cifrado)
+    assert servicio.perfil_contractual(second, 'auth0|test-second', key)['completo'] is False
+    servicio.perfil_contractual(first, 'auth0|test-first', key, {'ciudad':'Cuenca'})
+    assert servicio.perfil_contractual(first, 'auth0|test-first', key)['ciudad'] == 'Cuenca'
+    with pytest.raises(ValueError, match='IDENTIDAD_NO_COINCIDE'):
+        servicio.perfil_contractual(first, 'auth0|attacker', key)

@@ -7,7 +7,8 @@ from app.application.services import GestionarPerfil
 from app.config import Settings
 from app.infrastructure.database import crear_sesiones
 from app.infrastructure.repository import RepositorioUsuariosSqlAlchemy
-from app.presentation.schemas import ArrendatarioRespuesta, PerfilActualizar, PerfilRespuesta, ResolverArrendatario
+from app.presentation.schemas import ArrendatarioRespuesta, PerfilActualizar, PerfilRespuesta, ResolverArrendatario, PerfilContractualActualizar, PerfilContractualRespuesta
+from app.infrastructure.contractual_crypto import CifradoNoDisponible
 from app.presentation.security import IdentidadInterna, VerificadorContexto
 
 class LimitadorResoluciones:
@@ -40,6 +41,18 @@ def crear_app(settings: Settings | None = None, servicio=None, readiness=None):
     def actualizar(datos: PerfilActualizar, identidad: IdentidadInterna = Depends(verificar)):
         try: return asdict(servicio.actualizar(identidad.id, identidad.identidad_externa, datos.model_dump(exclude_unset=True), identidad.correo_verificado, identidad.capacidades))
         except ValueError as error: raise HTTPException(status_code=409, detail={"codigo": str(error)})
+    @app.get('/api/v1/usuarios/me/perfil-contractual', response_model=PerfilContractualRespuesta)
+    def obtener_contractual(identidad: IdentidadInterna = Depends(verificar)):
+        try:
+            return servicio.perfil_contractual(identidad.id, identidad.identidad_externa, settings.contractual_profile_key, correo=identidad.correo_verificado, capacidades=identidad.capacidades)
+        except CifradoNoDisponible:
+            raise HTTPException(status_code=503, detail={'codigo':'CIFRADO_NO_DISPONIBLE', 'mensaje':'El servicio de cifrado no está configurado.'})
+    @app.patch('/api/v1/usuarios/me/perfil-contractual', response_model=PerfilContractualRespuesta)
+    def actualizar_contractual(datos: PerfilContractualActualizar, identidad: IdentidadInterna = Depends(verificar)):
+        try:
+            return servicio.perfil_contractual(identidad.id, identidad.identidad_externa, settings.contractual_profile_key, datos.model_dump(exclude_unset=True), identidad.correo_verificado, identidad.capacidades)
+        except CifradoNoDisponible:
+            raise HTTPException(status_code=503, detail={'codigo':'CIFRADO_NO_DISPONIBLE', 'mensaje':'El servicio de cifrado no está configurado.'})
     @app.post("/api/v1/usuarios/resolver-arrendatario", response_model=ArrendatarioRespuesta)
     def resolver(datos: ResolverArrendatario, identidad: IdentidadInterna = Depends(verificar)):
         if "ARRENDADOR" not in identidad.capacidades: raise HTTPException(status_code=403, detail={"codigo": "ACCESO_DENEGADO", "mensaje": "Operación reservada para arrendadores."})

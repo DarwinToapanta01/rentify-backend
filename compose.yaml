@@ -87,6 +87,7 @@ services:
       INTERNAL_IDENTITY_SECRET: ${INTERNAL_IDENTITY_SECRET:-rentify_internal_dev_only_change_before_production}
       IDENTITY_UUID_NAMESPACE: ${IDENTITY_UUID_NAMESPACE:-2dcad73d-958b-4f73-b6ee-fd30184684f0}
       INTERNAL_IDENTITY_MAX_AGE_MS: ${INTERNAL_IDENTITY_MAX_AGE_MS:-60000}
+      CONTRACTUAL_PROFILE_KEY: ${CONTRACTUAL_PROFILE_KEY:-}
     depends_on:
       usuarios-db:
         condition: service_healthy

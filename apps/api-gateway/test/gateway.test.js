@@ -9,6 +9,19 @@ const verificador = { verificar: async () => ({ sub: 'auth0|synthetic', 'https:/
 
 async function servidor(app) { const server = app.listen(0); await once(server, 'listening'); return server; }
 
+test('sin capacidades solo permite onboarding autenticado y firma identidad derivada', async (t) => {
+  let headers;
+  const auth = { verificar: async () => ({ sub: 'auth0|new-user' }) };
+  const server = await servidor(crearApp({verificador:auth,config,fetchImpl:async (_url,options)=>{headers=options.headers;return new Response('{}');}}));
+  t.after(()=>server.close()); const base=`http://127.0.0.1:${server.address().port}`;
+  assert.equal((await fetch(base+'/api/v1/usuarios/onboarding',{method:'POST'})).status,401);
+  assert.equal((await fetch(base+'/api/v1/propiedades',{headers:{authorization:'Bearer ok'}})).status,403);
+  assert.equal((await fetch(base+'/api/v1/usuarios/onboarding?x=1',{method:'POST',headers:{authorization:'Bearer ok'}})).status,403);
+  assert.equal((await fetch(base+'/api/v1/usuarios/onboarding',{method:'POST',headers:{authorization:'Bearer ok','x-rentify-user-id':'attacker'}})).status,200);
+  assert.equal(headers['x-rentify-capabilities'],'ONBOARDING');
+  assert.notEqual(headers['x-rentify-user-id'],'attacker');
+});
+
 test('protege rutas y enruta Usuarios con contexto firmado, no al monolito', async (t) => {
   let llamada;
   const fetchImpl = async (url, options) => { llamada = { url, options }; return new Response(JSON.stringify({ exito: true }), { headers: { 'content-type': 'application/json' } }); };

@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const CAPACIDADES = new Set(['ARRENDADOR', 'ARRENDATARIO']);
+const CAPACIDADES = new Set(['ARRENDADOR', 'ARRENDATARIO', 'ONBOARDING']);
 
 function normalizarCapacidades(capacidades) {
   const valores = [...new Set(capacidades.map((valor) => String(valor).trim()).filter(Boolean))].sort();
@@ -17,6 +17,7 @@ function normalizarCorreo(correo) {
 }
 
 function contenidoFirma({ method, path, userId, capabilities, timestamp, externalSubject, nonce, verifiedEmail }) {
+  if (capabilities.includes('ONBOARDING') && (capabilities.length !== 1 || String(method).toUpperCase() !== 'POST' || path !== '/api/v1/usuarios/onboarding')) throw new Error('CONTEXTO_CAPACIDADES_INVALIDAS');
   const campos = [String(method).toUpperCase(), path, userId, normalizarCapacidades(capabilities).join(','), String(timestamp)];
   if (externalSubject !== undefined) campos.push(String(externalSubject));
   if (nonce !== undefined) campos.push(String(nonce));

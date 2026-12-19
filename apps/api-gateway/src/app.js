@@ -17,7 +17,8 @@ export function crearApp({ verificador, fetchImpl = fetch, config }) {
     catch (error) { return res.status(error.codigo === 'AUTH0_NO_CONFIGURADO' ? 503 : 401).json({ exito: false, codigo: error.codigo ?? 'TOKEN_INVALIDO', mensaje: error.codigo ? error.message : 'Token inválido o expirado.' }); }
     try {
       const capacidades = capacidadesDesdeClaims(claims, config.claimsNamespace);
-      if (!capacidades.length) return res.status(403).json({ exito: false, codigo: 'CAPACIDADES_INSUFICIENTES', mensaje: 'La identidad no contiene capacidades reconocidas.' });
+      const onboarding = req.method === 'POST' && req.originalUrl === '/api/v1/usuarios/onboarding';
+      if (!capacidades.length && !onboarding) return res.status(403).json({ exito: false, codigo: 'CAPACIDADES_INSUFICIENTES', mensaje: 'La identidad no contiene capacidades reconocidas.' });
       const esFinanzas = /^\/(cuotas|pagos|garantias|cargos)(\/|$)/.test(req.path) || /^\/contratos\/[^/]+\/(cuotas|pagos|garantia|cargos|liquidacion-garantia)(\/|$)/.test(req.path);
       const prefijo = req.path.startsWith('/usuarios') ? '/usuarios'
         : req.path.startsWith('/propiedades') || req.path.startsWith('/unidades') ? '/propiedades'
@@ -26,7 +27,7 @@ export function crearApp({ verificador, fetchImpl = fetch, config }) {
       if (!prefijo) return res.status(404).json({ exito: false, codigo: 'RUTA_NO_ENCONTRADA', mensaje: 'Ruta no encontrada.' });
       const base = prefijo === '/usuarios' ? config.usuariosUrl : prefijo === '/propiedades' ? config.propiedadesUrl : prefijo === '/arrendamientos' ? config.arrendamientosUrl : config.finanzasUrl;
       const path = req.originalUrl;
-      const headers = { ...crearCabecerasContexto({ secret: config.internalSecret, method: req.method, path, userId: uuidIdentidad(claims.sub, config.identityNamespace), capabilities: capacidades, externalSubject: claims.sub, nonce: randomUUID(), verifiedEmail: prefijo === '/usuarios' ? correoVerificadoDesdeClaims(claims, config.claimsNamespace) : undefined }), accept: 'application/json' };
+      const headers = { ...crearCabecerasContexto({ secret: config.internalSecret, method: req.method, path, userId: uuidIdentidad(claims.sub, config.identityNamespace), capabilities: capacidades.length ? capacidades : ['ONBOARDING'], externalSubject: claims.sub, nonce: randomUUID(), verifiedEmail: prefijo === '/usuarios' ? correoVerificadoDesdeClaims(claims, config.claimsNamespace) : undefined }), accept: 'application/json' };
       if (req.get('content-type')) headers['content-type'] = req.get('content-type');
       const controller = new AbortController(); const timeout = setTimeout(() => controller.abort(), config.timeoutMs);
       try {

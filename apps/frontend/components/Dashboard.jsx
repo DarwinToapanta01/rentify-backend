@@ -10,17 +10,19 @@ import Leases from './Leases.jsx';
 import Finance from './Finance.jsx';
 import { ErrorBox, Loading } from './ui.jsx';
 import { ToastProvider } from './ToastProvider.jsx';
+import Onboarding from './Onboarding.jsx';
 
 const definiciones={inicio:['Inicio',Home],perfil:['Mi perfil',UserRound],propiedades:['Propiedades',Building2],arrendamientos:['Arrendamientos',FileKey2],finanzas:['Finanzas',CircleDollarSign]};
 export default function Dashboard({user}){
-  const[perfil,setPerfil]=useState(null),[error,setError]=useState(''),[active,setActive]=useState('inicio'),[open,setOpen]=useState(false);
-  const cargar=()=>{setError('');api('usuarios/me').then(setPerfil).catch(e=>setError(mensajeError(e)));};
+  const[perfil,setPerfil]=useState(null),[error,setError]=useState(null),[active,setActive]=useState('inicio'),[open,setOpen]=useState(false);
+  const cargar=()=>{setError(null);api('usuarios/me').then(setPerfil).catch(setError);};
   useEffect(cargar,[]);
   const rol=perfil?experiencia(perfil):null,ids=useMemo(()=>perfil?seccionesPorPerfil(perfil):[],[perfil]);
   const items=ids.map(id=>[id,id==='arrendamientos'&&rol==='ARRENDATARIO'?'Mis arrendamientos':id==='finanzas'&&rol==='ARRENDATARIO'?'Mis finanzas':definiciones[id][0],definiciones[id][1]]);
   useEffect(()=>{if(perfil&&!ids.includes(active))setActive('inicio');},[perfil,ids,active]);
   if(!perfil&&!error)return <div className="min-h-screen bg-slate-50"><Loading/></div>;
-  if(!perfil)return <main className="max-w-xl mx-auto p-8"><ErrorBox error={error} retry={cargar}/></main>;
+  if(!perfil&&error?.status===403&&error?.codigo==='CAPACIDADES_INSUFICIENTES')return <Onboarding/>;
+  if(!perfil)return <main className="max-w-xl mx-auto p-8"><ErrorBox error={error?.status===401?'Su sesión ha expirado. Inicie sesión nuevamente.':mensajeError(error)} retry={error?.status===401?undefined:cargar}/>{error?.status===401&&<a href="/auth/login?returnTo=%2F&prompt=login" className="btn btn-primary mt-4">Iniciar sesión</a>}</main>;
   const section={inicio:<Overview go={setActive} perfil={perfil}/>,perfil:<Profile initial={perfil} onChange={setPerfil}/>,propiedades:<Properties/>,arrendamientos:<Leases perfil={perfil}/>,finanzas:<Finance perfil={perfil}/>}[active];
   const avatar=user.picture?<img className="w-10 h-10 rounded-full object-cover ring-2 ring-white shadow-sm" src={user.picture} alt=""/>:<div className="w-10 h-10 rounded-full bg-emerald-100 text-emerald-800 grid place-items-center font-extrabold">{(user.name||'R')[0].toUpperCase()}</div>;
   return <ToastProvider><div className="min-h-screen bg-slate-50 lg:grid lg:grid-cols-[272px_minmax(0,1fr)]">

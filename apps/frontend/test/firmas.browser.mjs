@@ -60,7 +60,7 @@ async function abrir(usuario, movil = false) {
     });
     await route.fulfill({status:respuesta.status,headers:Object.fromEntries(respuesta.headers),body:Buffer.from(await respuesta.arrayBuffer())});
   });
-  page.on('dialog',dialog=>dialog.accept());
+  page.on('dialog',async dialog=>{ await dialog.dismiss(); assert.fail('Se abrió un diálogo nativo'); });
   await page.goto(web);
   if(movil)await page.getByRole('button',{name:'Abrir menú'}).click();
   await page.getByRole('button',{name:usuario.capacidades.includes('ARRENDADOR')?'Arrendamientos':'Mis arrendamientos',exact:true}).click();
@@ -124,6 +124,7 @@ try {
   assert.ok(anchos.body<=anchos.viewport+1&&anchos.contenido<=anchos.modal+1,JSON.stringify(anchos));
   await tenant.page.screenshot({path:join(cwd,'firma-movil.png')});
   await confirmar.click();
+  await tenant.page.getByRole('alertdialog').getByRole('button',{name:'Registrar consentimiento'}).click();
   await tenant.page.getByText('Una parte ha firmado',{exact:true}).waitFor();
   assert.equal(tenant.contador.firmas,1);
   assert.equal((await estado(caso,caso.inq)).firmas.find(f=>f.rol==='ARRENDATARIO').modalidad,'DIBUJADA');
@@ -140,6 +141,7 @@ try {
   assert.equal(await confirmarOwner.isEnabled(),true);
   await owner.page.screenshot({path:join(cwd,'firma-escritorio.png')});
   await confirmarOwner.click();
+  await owner.page.getByRole('alertdialog').getByRole('button',{name:'Registrar consentimiento'}).click();
   await owner.page.getByText('Ambas partes firmaron',{exact:true}).waitFor();
   const completo=await estado(caso,caso.arr);
   assert.equal(completo.estado,'FIRMADO');
@@ -166,6 +168,7 @@ try {
   await accesible.page.getByRole('textbox',{name:'Escriba ACEPTO para confirmar'}).pressSequentially('ACEPTO');
   assert.equal(await aceptar.isEnabled(),true);
   await aceptar.click();
+  await accesible.page.getByRole('alertdialog').getByRole('button',{name:'Registrar consentimiento'}).click();
   await accesible.page.getByText('Una parte ha firmado',{exact:true}).waitFor();
   assert.equal((await estado(fixtures[1],fixtures[1].inq)).firmas.find(f=>f.rol==='ARRENDATARIO').modalidad,'CONSENTIMIENTO_ACCESIBLE');
   await accesible.context.close();

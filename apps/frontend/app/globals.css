@@ -68,6 +68,10 @@ tr:last-child td { border-bottom:0; }
 .toast-success { border-color:#a7f3d0; color:#047857; }
 .toast-error { border-color:#fecaca; color:#b91c1c; }
 .modal-backdrop { background:rgba(15,23,42,.55); backdrop-filter:blur(4px); }
+.confirm-dialog { width:min(28rem,calc(100% - 2rem)); max-height:calc(100dvh - 2rem); margin:auto; overflow:auto; }
+.confirm-dialog::backdrop { background:rgba(15,23,42,.6); backdrop-filter:blur(3px); }
+.btn-confirm-danger { background:#b91c1c; color:#fff; box-shadow:0 5px 14px rgba(185,28,28,.15); }
+.btn-confirm-danger:not(:disabled):hover { background:#991b1b; }
 .sidebar-scroll { scrollbar-width:thin; scrollbar-color:#334155 transparent; }
 :focus-visible { outline:3px solid rgba(16,185,129,.42); outline-offset:2px; }
 @media (max-width:640px) {

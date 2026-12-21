@@ -4,6 +4,7 @@ import { Download, ExternalLink, Eye, FileText, LoaderCircle, PenLine, RefreshCw
 import { comprobarHashDocumento, consultarFirmas, documentoSinEmitir, emitirDocumento, mensajeDocumento, mensajeFirma, obtenerDocumento, permisosDocumento, registrarFirma } from '@/lib/contract-document.js';
 import { ErrorBox } from './ui.jsx';
 import { useToast } from './ToastProvider.jsx';
+import { useConfirmDialog } from './ConfirmDialog.jsx';
 import ContractSignatureForm from './ContractSignatureForm.jsx';
 
 const etiquetas = { PENDIENTE_FIRMAS: 'Pendiente de firmas', FIRMA_PARCIAL: 'Una parte ha firmado', FIRMADO: 'Ambas partes firmaron', ANULADO: 'Documento anulado' };
@@ -20,6 +21,7 @@ export default function ContractDocument({ contrato, perfil }) {
   const operacion = useRef(null);
   const botonVista = useRef(null);
   const toast = useToast();
+  const solicitarConfirmacion = useConfirmDialog();
 
   async function consultar(signal) {
     setEstado('consultando');
@@ -59,8 +61,6 @@ export default function ContractDocument({ contrato, perfil }) {
     if (operacion.current || !permisos.consultar) return;
     if (tipo === 'generar' && (!permisos.generar || estado !== 'sin-emitir')) return;
     if (tipo === 'firmar' && (!revision || !seguimiento?.puedeFirmar)) return;
-    if (tipo === 'generar' && !window.confirm('¿Desea emitir el contrato PDF con los datos actuales? Una vez emitido, se conservará ese mismo documento.')) return;
-    if (tipo === 'firmar' && !window.confirm('¿Confirma que revisó el PDF original y desea registrar su consentimiento para esta versión?')) return;
     const controller = new AbortController();
     operacion.current = controller;
     setAccion(tipo);
@@ -118,7 +118,7 @@ export default function ContractDocument({ contrato, perfil }) {
       }
       if (!controller.signal.aborted) {
         setError(mensaje);
-        if (tipo === 'firmar' || tipo === 'revisar') toast.error(mensaje);
+        if (tipo === 'firmar' || tipo === 'revisar' || tipo === 'generar') toast.error(mensaje);
       }
     } finally {
       if (operacion.current === controller) {
@@ -151,7 +151,7 @@ export default function ContractDocument({ contrato, perfil }) {
         {seguimiento.mensaje && seguimiento.motivo !== 'FIRMA_DUPLICADA' && <p className="text-sm text-slate-600">{seguimiento.mensaje}</p>}
       </>}
       <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2">
-        {estado === 'sin-emitir' && permisos.generar && <button type="button" className="btn btn-primary" disabled={ocupado} onClick={() => ejecutar('generar')}><FileText size={16}/>Generar contrato PDF</button>}
+        {estado === 'sin-emitir' && permisos.generar && <button type="button" className="btn btn-primary" disabled={ocupado} onClick={() => solicitarConfirmacion({ titulo: 'Emitir contrato PDF', descripcion: '¿Desea emitir el contrato PDF con los datos actuales? Una vez emitido, se conservará ese mismo documento.', etiqueta: 'Emitir PDF' }, () => ejecutar('generar'))}><FileText size={16}/>Generar contrato PDF</button>}
         {estado === 'disponible' && seguimiento && <>
           {seguimiento.puedeFirmar && <button type="button" className="btn btn-primary" disabled={ocupado} onClick={() => ejecutar('revisar')}><PenLine size={16}/>Revisar y firmar contrato</button>}
           <button type="button" ref={botonVista} className="btn btn-secondary" aria-expanded={Boolean(vista && !vista.esFinal)} disabled={ocupado} onClick={() => ejecutar('ver')}><Eye size={16}/>Ver contrato</button>
@@ -171,7 +171,7 @@ export default function ContractDocument({ contrato, perfil }) {
         </div>
         <iframe title={vista.esFinal ? 'Vista previa del contrato firmado' : 'Vista previa del contrato PDF'} src={vista.url} className="block w-full min-w-0 h-[min(60vh,38rem)] bg-slate-100 border-0"/>
       </div>}
-      {revision && <ContractSignatureForm revision={revision} enviar={datos => ejecutar('firmar', datos)} ocupado={ocupado}/>}
+      {revision && <ContractSignatureForm revision={revision} enviar={datos => solicitarConfirmacion({ titulo: 'Registrar consentimiento', descripcion: '¿Confirma que revisó el PDF original y desea registrar su consentimiento para esta versión?', etiqueta: 'Registrar consentimiento' }, () => ejecutar('firmar', datos))} ocupado={ocupado}/>}
     </div>
   </section>;
 }

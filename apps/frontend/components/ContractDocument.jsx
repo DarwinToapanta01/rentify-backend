@@ -6,6 +6,7 @@ import { ErrorBox } from './ui.jsx';
 import { useToast } from './ToastProvider.jsx';
 import { useConfirmDialog } from './ConfirmDialog.jsx';
 import ContractSignatureForm from './ContractSignatureForm.jsx';
+import { useSincronizacion } from '@/lib/use-sincronizacion.js';
 
 const etiquetas = { PENDIENTE_FIRMAS: 'Pendiente de firmas', FIRMA_PARCIAL: 'Una parte ha firmado', FIRMADO: 'Ambas partes firmaron', ANULADO: 'Documento anulado' };
 const tareas = { generar: 'Generando contrato PDF…', descargar: 'Preparando descarga…', 'descargar-firmado': 'Preparando PDF final…', ver: 'Abriendo documento…', 'ver-firmado': 'Abriendo PDF final…', revisar: 'Verificando PDF original…', firmar: 'Registrando consentimiento…' };
@@ -23,31 +24,39 @@ export default function ContractDocument({ contrato, perfil }) {
   const toast = useToast();
   const solicitarConfirmacion = useConfirmDialog();
 
-  async function consultar(signal) {
-    setEstado('consultando');
-    setError('');
+  async function consultar(signal, manual = false) {
+    if (manual) setError('');
     try {
       const datos = await consultarFirmas(contrato.id, signal);
       if (!signal.aborted) {
-        setSeguimiento(datos); setEstado('disponible');
+        setSeguimiento(actual => JSON.stringify(actual) === JSON.stringify(datos) ? actual : datos);
+        setEstado('disponible');
+        if (estado === 'desconocido') setError('');
         if (!datos.puedeFirmar) setRevision(null);
       }
     } catch (e) {
       if (signal.aborted) return;
+      if (![401, 403, 404].includes(e.status) && estado === 'disponible') {
+        if (manual) setError(mensajeDocumento(e));
+        throw e;
+      }
       setSeguimiento(null);
       setRevision(null);
       setVista(null);
-      if (documentoSinEmitir(e)) setEstado('sin-emitir');
-      else { setEstado('desconocido'); setError(mensajeDocumento(e)); }
+      if (documentoSinEmitir(e)) {
+        setEstado('sin-emitir');
+        if (estado === 'desconocido') setError('');
+      } else {
+        setEstado('desconocido');
+        if (estado !== 'desconocido' || manual) setError(mensajeDocumento(e));
+        throw e;
+      }
     }
   }
 
+  const sync = useSincronizacion(consultar, { clave: contrato.id, activo: permisos.consultar, intervalo: 5000 });
   useEffect(() => {
-    if (!permisos.consultar) return;
-    const controller = new AbortController();
-    consultar(controller.signal);
     return () => {
-      controller.abort();
       operacion.current?.abort();
       operacion.current = null;
     };
@@ -61,18 +70,18 @@ export default function ContractDocument({ contrato, perfil }) {
     if (operacion.current || !permisos.consultar) return;
     if (tipo === 'generar' && (!permisos.generar || estado !== 'sin-emitir')) return;
     if (tipo === 'firmar' && (!revision || !seguimiento?.puedeFirmar)) return;
+    if (tipo === 'consultar') return sync.actualizar();
+    sync.pausar();
     const controller = new AbortController();
     operacion.current = controller;
     setAccion(tipo);
     setError('');
     try {
-      if (tipo === 'consultar') {
-        await consultar(controller.signal);
-      } else if (tipo === 'generar') {
+      if (tipo === 'generar') {
         await emitirDocumento(contrato.id, controller.signal);
         if (controller.signal.aborted) return;
         toast.success('Contrato PDF generado correctamente.');
-        await consultar(controller.signal);
+        await sync.actualizar();
       } else if (tipo === 'firmar') {
         const datos = await registrarFirma(contrato.id, datosFirma, controller.signal);
         if (controller.signal.aborted) return;
@@ -114,7 +123,7 @@ export default function ContractDocument({ contrato, perfil }) {
         setEstado(documentoSinEmitir(e) ? 'sin-emitir' : 'desconocido');
       } else if (['firmar', 'revisar'].includes(tipo) && e.status === 409) {
         setVista(null); setRevision(null);
-        await consultar(controller.signal);
+        await sync.actualizar();
       }
       if (!controller.signal.aborted) {
         setError(mensaje);
@@ -124,6 +133,7 @@ export default function ContractDocument({ contrato, perfil }) {
       if (operacion.current === controller) {
         operacion.current = null;
         setAccion('');
+        sync.reanudar();
       }
     }
   }

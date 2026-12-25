@@ -1,5 +1,6 @@
 'use client';
-import { useEffect,useState } from 'react';
+import { useState } from 'react';
+import { useSincronizacion } from '@/lib/use-sincronizacion.js';
 import { api,mensajeError } from '@/lib/api-client.js';
 import { experiencia } from '@/lib/roles.js';
 import { Card,ErrorBox,Loading,MetricCard,PageHeader,StatusBadge } from './ui.jsx';
@@ -7,8 +8,35 @@ import { ArrowRight,Building2,CalendarCheck2,FileKey2,Home,MailCheck,Receipt,Wal
 const planos=resultados=>resultados.flatMap(valor=>Array.isArray(valor)?valor:[]);
 export default function Overview({go,perfil}){
   const[state,setState]=useState({loading:true,error:''}),rol=experiencia(perfil);
-  const load=async()=>{setState({loading:true,error:''});try{const[invitaciones,contratos]=await Promise.all([api('invitaciones'),api('contratos')]);if(rol==='ARRENDADOR'){const propiedades=await api('propiedades'),grupos=await Promise.all(propiedades.map(p=>api(`propiedades/${p.id}/unidades`)));setState({loading:false,error:'',invitaciones,contratos,propiedades,unidades:planos(grupos)});}else{const financieros=await Promise.all(contratos.map(async contrato=>{const[cuotas,pagos]=await Promise.all([api(`contratos/${contrato.id}/cuotas`),api(`contratos/${contrato.id}/pagos`)]);return{cuotas,pagos};}));setState({loading:false,error:'',invitaciones,contratos,cuotas:planos(financieros.map(x=>x.cuotas)),pagos:planos(financieros.map(x=>x.pagos))});}}catch(error){setState({loading:false,error:mensajeError(error)});}};
-  useEffect(()=>{load();},[rol]);
+  const {actualizar:load}=useSincronizacion(async(signal,manual)=>{
+    const leer=path=>api(path,{signal});
+    try{
+      const [invitaciones,contratos]=await Promise.all([leer('invitaciones'),leer('contratos')]);
+      if(signal.aborted)return;
+      const siguiente={loading:false,error:'',invitaciones,contratos};
+      if(rol==='ARRENDADOR'){
+        if(state.propiedades&&!manual){
+          siguiente.propiedades=state.propiedades;
+          siguiente.unidades=state.unidades;
+        }else{
+          siguiente.propiedades=await leer('propiedades');
+          siguiente.unidades=planos(await Promise.all(siguiente.propiedades.map(p=>leer(`propiedades/${p.id}/unidades`))));
+        }
+      }else{
+        const financieros=await Promise.all(contratos.map(async contrato=>{
+          const [cuotas,pagos]=await Promise.all([leer(`contratos/${contrato.id}/cuotas`),leer(`contratos/${contrato.id}/pagos`)]);
+          return {cuotas,pagos};
+        }));
+        siguiente.cuotas=planos(financieros.map(x=>x.cuotas));
+        siguiente.pagos=planos(financieros.map(x=>x.pagos));
+      }
+      if(!signal.aborted)setState(previo=>JSON.stringify(previo)===JSON.stringify(siguiente)?previo:siguiente);
+    }catch(error){
+      if(signal.aborted)return;
+      if(state.loading||manual||[401,403].includes(error.status))setState({loading:false,error:mensajeError(error)});
+      throw error;
+    }
+  },{clave:perfil.id,intervalo:30000});
   if(state.loading)return <Loading/>;if(state.error)return <ErrorBox error={state.error} retry={load}/>;
   const arrendador=rol==='ARRENDADOR';
   const metrics=arrendador?[

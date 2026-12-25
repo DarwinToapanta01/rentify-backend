@@ -51,8 +51,8 @@ async function abrir({rol='ARRENDADOR',movil=false,emitido=false,ocupacion='ENTR
     if(path===`contratos/${contrato.id}`)return json(c());
     if(path.endsWith('/documento/firmas'))return state.emitido?json({datos:estadoFirmas()}):json({codigo:'DOCUMENTO_NO_ENCONTRADO'},404);
     if(path.endsWith('/documento')&&state.emitido)return route.fulfill({status:200,body:pdf,headers:{'content-type':'application/pdf'}});
-    if(path.endsWith('/garantia'))return json({codigo:'GARANTIA_NO_ENCONTRADA'},404);
-    if(path.endsWith('/pagos'))return json([{id:'pago-test',importe:'250.00',medio:'EFECTIVO',estado:'PENDIENTE_APROBACION'}]);
+    if(path.endsWith('/garantia'))return state.garantia?json({datos:state.garantia}):json({codigo:'GARANTIA_NO_ENCONTRADA'},404);
+    if(path.endsWith('/pagos'))return json([{id:'pago-test',importe:'250.00',medio:'EFECTIVO',estado:state.pago??'PENDIENTE_APROBACION'}]);
     return json([]);
   });
   await page.goto(web);
@@ -94,6 +94,18 @@ try{
   assert.deepEqual(state.posts.find(p=>p.path==='pagos/pago-test/rechazar').body,{observacion:'Rechazado desde el panel'});
   state.fallarPago=422;await rechazar.click();await aceptar(page,'Rechazar pago');await page.locator('.toast-error').getByText('Error de prueba.',{exact:true}).waitFor();
   state.fallarPago=503;await rechazar.click();await aceptar(page,'Rechazar pago');await page.locator('.toast-error').getByText(/no disponible/i).waitFor();assert.equal(await page.getByText('Pago rechazado.',{exact:true}).count(),0);
+  await page.getByRole('button',{name:'Generar cuota',exact:true}).click();
+  const periodo=page.locator('input[name="periodo"]');
+  await periodo.fill('2027-06');
+  state.garantia={importe:'100.00',medio:'EFECTIVO',confirmadoEn:'2027-01-01'};
+  state.pago='APROBADO';
+  await owner.context.setOffline(true);
+  await page.waitForFunction(()=>!navigator.onLine);
+  await owner.context.setOffline(false);
+  await page.getByText('CONFIRMADA',{exact:true}).waitFor({timeout:10000});
+  await page.getByText('APROBADO',{exact:true}).waitFor({timeout:10000});
+  assert.equal(await periodo.inputValue(),'2027-06');
+  console.log('OK garantía y pago sincronizados al reconectar, formulario conservado');
   assert.equal(state.nativas,0);await owner.context.close();
   console.log('OK entrega, finalización, invitación, pago, Escape, foco, Tab, bloqueo de doble clic y fallo 403');
 

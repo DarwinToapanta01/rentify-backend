@@ -21,7 +21,10 @@ try {
     const unidadId = randomUUID();
     const invitacion = await prisma.invitacion.create({ data: { arrendadorId: arr.id, inquilinoId: inq.id, unidadId, estado: 'ACEPTADA', venceEn: new Date(Date.now() + 86400000) } });
     const contrato = await prisma.contrato.create({ data: { invitacionId: invitacion.id, arrendadorId: arr.id, inquilinoId: inq.id, unidadId, inicio: new Date('2027-01-01'), fin: new Date('2027-12-31'), canonMensual: '250', montoGarantia: '100', diaVencimiento: 5 } });
-    const original = await documentos.generar(await gestion.obtenerContrato(contrato.id, arr), arr);
+    if (process.argv.includes('--sync') && i === 1) {
+      await prisma.contrato.update({ where: { id: contrato.id }, data: { estado: 'ACTIVO', ocupacion: { create: { unidadId } } } });
+    }
+    const original = process.argv.includes('--sync') ? null : await documentos.generar(await gestion.obtenerContrato(contrato.id, arr), arr);
     casos.push({ arr, inq, contratoId: contrato.id, original });
   }
   console.log(JSON.stringify(casos));

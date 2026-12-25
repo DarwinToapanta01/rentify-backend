@@ -15,7 +15,8 @@ const backend = process.env.TEST_SIGNATURES_URL ?? 'http://127.0.0.1:3018';
 const secret = process.env.TEST_SIGNATURES_SECRET ?? 'rentify-signatures-browser-synthetic-context-only';
 assert.equal(new URL(backend).hostname, '127.0.0.1');
 assert.notEqual(new URL(backend).port, '3000');
-const fixtures = JSON.parse((await readFile(resolve(process.env.TEST_SIGNATURES_FIXTURES ?? join(root, 'tmp/frontend-contract-browser/signature-fixtures.json')), 'utf8')).replace(/^\uFEFF/, ''));
+const sync = process.argv.includes('--sync');
+const fixtures = JSON.parse((await readFile(resolve(process.env.TEST_SIGNATURES_FIXTURES ?? join(root, 'tmp/frontend-contract-browser', sync ? 'sync-fixtures.json' : 'signature-fixtures.json')), 'utf8')).replace(/^\uFEFF/, ''));
 assert.equal(fixtures.length, 2);
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 const tmp = join(root, 'tmp');
@@ -41,9 +42,14 @@ function enviarBackend(path, method, usuario, body, signal) {
 async function abrir(usuario, movil = false) {
   const context = await browser.newContext({ viewport: movil ? {width:390,height:844} : {width:1440,height:900}, isMobile:movil, hasTouch:movil, deviceScaleFactor:movil?2:1, acceptDownloads:true });
   const page = await context.newPage();
-  const contador = { firmas:0 };
+  const contador = { firmas:0, consultas:0, errores:0, navegaciones:0 };
+  page.on('pageerror', () => contador.errores++);
+  page.on('request', request => {
+    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) contador.navegaciones++;
+  });
   await page.route('**/api/gateway/**', async route => {
     const entrada = route.request(), url = new URL(entrada.url());
+    if (url.pathname.endsWith('/documento/firmas')) contador.consultas++;
     const path = url.pathname.split('/api/gateway/')[1].split('/');
     const respuesta = await reenviarGateway(new Request(entrada.url(), { method:entrada.method(), headers:entrada.headers(), body: ['GET','HEAD'].includes(entrada.method()) ? undefined : entrada.postDataBuffer() }), {params:Promise.resolve({path})}, {
       auth0:{ getSession:async()=>({user:{sub:usuario.identidadExterna}}), getAccessToken:async()=>({token:'synthetic-browser-token'}) },
@@ -110,6 +116,10 @@ try {
   assert.equal((await fetch(backend+'/health')).status,200);
   for(let intento=0;intento<60;intento++){try{if((await fetch(web)).ok)break;}catch{}await new Promise(r=>setTimeout(r,500));}
   browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH??'C:/Program Files/Google/Chrome/Application/chrome.exe'});
+  if (sync) {
+    const { probarSincronizacion } = await import('./sincronizacion.browser.mjs');
+    await probarSincronizacion({ caso: fixtures[0], entrega: fixtures[1], abrir, dibujar, estado, sha256 });
+  } else {
   const caso=fixtures[0];
   const tenant=await abrir(caso.inq,true);
   const confirmar=await revisar(tenant.page,caso.original);
@@ -179,4 +189,5 @@ try {
   await tercero.context.close();
   console.log('OK tercero sin acceso');
   console.log('Capturas de prueba: '+cwd);
+  }
 } finally { await browser?.close();server.kill(); }
